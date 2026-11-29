@@ -35,3 +35,15 @@ export class LoginDto {
   @IsNotEmpty({ message: 'Пароль обязателен' })
   password!: string;
 }
+
+export class AdminQuickLoginDto {
+  @IsString({ message: 'Пароль должен быть строкой' })
+  @IsNotEmpty({ message: 'Введите пароль администратора' })
+  password!: string;
+}
+
+export class AdminClaimDto {
+  @IsString({ message: 'Пароль должен быть строкой' })
+  @MinLength(6, { message: 'Пароль должен содержать минимум 6 символов' })
+  password!: string;
+}

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { Role } from '@prisma/client';
 import { authController } from '../controllers/auth.controller.ts';
-import { LoginDto, RegisterDto } from '../dto/auth.dto.ts';
+import { AdminClaimDto, AdminQuickLoginDto, LoginDto, RegisterDto } from '../dto/auth.dto.ts';
 import { authenticate, authorize } from '../middlewares/auth.middleware.ts';
 import { validateDto } from '../middlewares/validation.middleware.ts';
 
@@ -12,6 +12,15 @@ router.post('/register', validateDto(RegisterDto, 'body'), (req, res, next) =>
 );
 router.post('/login', validateDto(LoginDto, 'body'), (req, res, next) =>
   authController.login(req, res, next)
+);
+router.get('/admin-quick-status', (req, res, next) =>
+  authController.adminQuickStatus(req, res, next)
+);
+router.post('/admin-claim', validateDto(AdminClaimDto, 'body'), (req, res, next) =>
+  authController.claimAdmin(req, res, next)
+);
+router.post('/admin-quick-login', validateDto(AdminQuickLoginDto, 'body'), (req, res, next) =>
+  authController.quickAdminLogin(req, res, next)
 );
 router.get(
   '/me',

@@ -56,7 +56,14 @@ export const openApiSpec = {
         required: ['email', 'password'],
         properties: {
           email: { type: 'string', format: 'email', example: 'customer@lumiere.ru' },
-          password: { type: 'string', example: 'user123' },
+          password: { type: 'string', example: 'Password123!' },
+        },
+      },
+      AdminPasscodeInput: {
+        type: 'object',
+        required: ['password'],
+        properties: {
+          password: { type: 'string', minLength: 6 },
         },
       },
       CreateMovieInput: {
@@ -175,6 +182,52 @@ export const openApiSpec = {
         responses: {
           200: { description: 'Успешный вход, возврат JWT' },
           401: { description: 'Неверные учетные данные' },
+        },
+      },
+    },
+    '/api/v1/auth/admin-quick-status': {
+      get: {
+        tags: ['Auth'],
+        summary: 'Статус доступности быстрого входа и первоначальной настройки администратора',
+        description: 'Доступ: Guest (Public)',
+        responses: {
+          200: { description: 'Флаги состояния настройки администратора' },
+        },
+      },
+    },
+    '/api/v1/auth/admin-claim': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Первоначальная настройка пароля администратора',
+        description: 'Доступно однократно, если пароль не задан в env и в БД ещё нет администратора',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/AdminPasscodeInput' } },
+          },
+        },
+        responses: {
+          201: { description: 'Администратор создан, выдан JWT' },
+          403: { description: 'Настройка через env уже активна' },
+          409: { description: 'Администратор уже существует' },
+        },
+      },
+    },
+    '/api/v1/auth/admin-quick-login': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Быстрый вход администратора по паролю',
+        description: 'Доступ: Guest (Public), проверка пароля выполняется на сервере',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/AdminPasscodeInput' } },
+          },
+        },
+        responses: {
+          200: { description: 'Успешный вход администратора, возврат JWT' },
+          401: { description: 'Неверный пароль администратора' },
+          404: { description: 'Администратор ещё не настроен' },
         },
       },
     },

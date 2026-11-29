@@ -20,6 +20,7 @@
    - `MONGODB_URI` — строка подключения к MongoDB (например, `mongodb://localhost:27017/lumiere_logs`)
    - `TMDB_READ_TOKEN` — серверный Read Access Token для TMDB API (опционально)
    - `JWT_SECRET` — секрет для подписи JWT-токенов (рекомендуется задать в продакшене)
+   - `ADMIN_PASSCODE` — пароль для быстрого входа администратора через интерфейс (минимум 6 символов; при отсутствии используется `SEED_ADMIN_PASSWORD` или первоначальная настройка в окне входа)
    - `SEED_ADMIN_PASSWORD` — пароль для администратора `admin@lumiere.ru` при запуске `npm run db:seed` (минимум 6 символов)
    - `SEED_USER_PASSWORD` — пароль для остальных тестовых пользователей (`manager@lumiere.ru`, `customer@lumiere.ru`; опционально, по умолчанию совпадает с `SEED_ADMIN_PASSWORD`)
 

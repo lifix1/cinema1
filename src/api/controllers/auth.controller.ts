@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import type { LoginDto, RegisterDto } from '../dto/auth.dto.ts';
+import type { AdminClaimDto, AdminQuickLoginDto, LoginDto, RegisterDto } from '../dto/auth.dto.ts';
 import { AppError } from '../errors/app-error.ts';
 import { authService } from '../services/auth.service.ts';
 import type { AuthenticatedRequest } from '../types/api.types.ts';
@@ -19,6 +19,35 @@ export class AuthController {
     try {
       const payload = req.body as LoginDto;
       const result = await authService.login(payload);
+      return res.status(200).json(result);
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async adminQuickStatus(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const status = await authService.getAdminQuickStatus();
+      return res.status(200).json(status);
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async claimAdmin(req: Request, res: Response, next: NextFunction) {
+    try {
+      const payload = req.body as AdminClaimDto;
+      const result = await authService.claimAdmin(payload.password);
+      return res.status(201).json(result);
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async quickAdminLogin(req: Request, res: Response, next: NextFunction) {
+    try {
+      const payload = req.body as AdminQuickLoginDto;
+      const result = await authService.quickAdminLogin(payload.password);
       return res.status(200).json(result);
     } catch (error) {
       return next(error);
