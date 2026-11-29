@@ -1,20 +1,52 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Lumière Cinema
 
-# Run and deploy your AI Studio app
+Веб-приложение и REST API для кинотеатра с афишей фильмов, выбором мест на схеме залов, личным кабинетом зрителя, отзывами, интеграцией с TMDB и панелью администратора.
 
-This contains everything you need to run your app locally.
+## Стек
 
-View your app in AI Studio: https://ai.studio/apps/3454036f-7680-4cd0-9fce-fb7fe96228dc
+- Frontend: React 19, Vite, Tailwind CSS v4, Motion, Lucide React
+- Backend: Node.js, Express, TypeScript, class-validator, class-transformer, JWT, Swagger UI
+- Databases: PostgreSQL (Prisma ORM) и MongoDB (Mongoose для логирования ошибок)
 
-## Run Locally
+## Локальный запуск
 
-**Prerequisites:**  Node.js
+1. Установите зависимости:
+   ```bash
+   npm install
+   ```
 
+2. Создайте файл `.env` на основе `.env.example` и укажите переменные окружения:
+   - `DATABASE_URL` — строка подключения к PostgreSQL
+   - `MONGODB_URI` — строка подключения к MongoDB (например, `mongodb://localhost:27017/lumiere_logs`)
+   - `TMDB_READ_TOKEN` — серверный Read Access Token для TMDB API (опционально)
+   - `JWT_SECRET` — секрет для подписи JWT-токенов (рекомендуется задать в продакшене)
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+3. Запустите PostgreSQL и MongoDB (например, через Docker Compose):
+   ```bash
+   docker compose up -d
+   ```
+
+4. Примените миграции PostgreSQL и заполните базу начальными данными:
+   ```bash
+   npx prisma migrate dev
+   npm run db:seed
+   ```
+
+5. Запустите приложение в режиме разработки:
+   ```bash
+   npm run dev
+   ```
+
+## Сборка и продакшен-запуск
+
+```bash
+npm run build
+NODE_ENV=production npm start
+```
+
+## Документация API
+
+После запуска сервера интерактивная спецификация OpenAPI (Swagger UI) доступна по адресу:
+
+- `http://localhost:3000/api-docs`
+- `http://localhost:3000/api-docs.json`

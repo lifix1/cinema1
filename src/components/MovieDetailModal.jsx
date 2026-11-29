@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Play, Plus, X, Star, Calendar, MessageSquare, Clock, Send, Sparkles } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { Play, X, Star, Calendar, MessageSquare, Clock, Send, Sparkles } from 'lucide-react';
+import { motion } from 'motion/react';
 
 export default function MovieDetailModal({
   movie,
@@ -13,25 +13,21 @@ export default function MovieDetailModal({
   initialDate,
 }) {
   const [activeTab, setActiveTab] = useState('sessions');
-  
   const [reviewName, setReviewName] = useState('');
   const [reviewText, setReviewText] = useState('');
   const [reviewRating, setReviewRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(null);
 
   const movieSessions = sessions.filter((s) => s.movieId === movie.id);
-  
-  const getUniqueDates = () => {
-    const dates = Array.from(new Set(movieSessions.map((s) => s.date)));
-    return dates.sort();
-  };
-
-  const datesList = getUniqueDates();
-  const defaultDate = initialDate && datesList.includes(initialDate) ? initialDate : (datesList[0] || '');
+  const datesList = Array.from(new Set(movieSessions.map((s) => s.date))).sort();
+  const defaultDate =
+    initialDate && datesList.includes(initialDate) ? initialDate : datesList[0] || '';
   const [selectedDate, setSelectedDate] = useState(defaultDate);
 
   useEffect(() => {
-    const currentDates = getUniqueDates();
+    const currentDates = Array.from(
+      new Set(sessions.filter((s) => s.movieId === movie.id).map((s) => s.date))
+    ).sort();
     if (initialDate && currentDates.includes(initialDate)) {
       setSelectedDate(initialDate);
     } else if (!selectedDate || !currentDates.includes(selectedDate)) {
@@ -43,9 +39,8 @@ export default function MovieDetailModal({
     .filter((s) => s.date === selectedDate)
     .sort((a, b) => a.time.localeCompare(b.time));
 
-  const getHallName = (hallId) => {
-    return halls.find((h) => h.id === hallId)?.name || 'Основной зал';
-  };
+  const getHallName = (hallId) =>
+    halls.find((h) => h.id === hallId)?.name || 'Основной зал';
 
   const movieReviews = reviews.filter((r) => r.movieId === movie.id);
   const averageRating = movieReviews.length
@@ -69,16 +64,16 @@ export default function MovieDetailModal({
 
     if (dateStr === todayStr) return 'Сегодня';
     if (dateStr === tomorrowStr) return 'Завтра';
-    
-    return new Date(dateStr).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+
+    return new Date(dateStr).toLocaleDateString('ru-RU', {
+      day: 'numeric',
+      month: 'short',
+    });
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div 
-        className="absolute inset-0 bg-[#060609]/90 backdrop-blur-md" 
-        onClick={onClose}
-      />
+      <div className="absolute inset-0 bg-[#060609]/90 backdrop-blur-md" onClick={onClose} />
 
       <motion.div
         initial={{ opacity: 0, y: 50, scale: 0.95 }}
@@ -106,32 +101,26 @@ export default function MovieDetailModal({
             <div className="absolute inset-0 bg-gradient-to-t from-[#111114] via-[#111114]/40 to-black/35" />
 
             <div className="absolute bottom-6 left-6 right-6 sm:left-10 sm:right-10 z-10">
-              {movie.id === 'raya' ? (
-                <span className="text-red-500 font-mono text-[11px] uppercase tracking-widest block font-bold mb-2">
-                  Оригинальный фильм Disney
-                </span>
-              ) : (
-                <span className="text-red-500 font-mono text-[11px] uppercase tracking-widest block font-bold mb-2">
-                  Шедевр мирового кинематографа
-                </span>
-              )}
+              <span className="text-red-500 font-mono text-[11px] uppercase tracking-widest block font-bold mb-2">
+                {movie.year >= new Date().getFullYear() - 1
+                  ? 'Премьера в Lumière Cinema'
+                  : 'Репертуар Lumière Cinema'}
+              </span>
               <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight uppercase font-display leading-tight max-w-2xl">
                 {movie.title}
               </h1>
-              
+
               <div className="flex items-center gap-4 mt-3 text-xs sm:text-sm text-gray-300">
-                {['john-wick', 'casablanca', 'crazy-stupid-love'].includes(movie.id) ? (
-                  <span className="text-amber-400 font-bold font-mono text-xs px-2 py-0.5 bg-amber-500/10 border border-amber-500/20 rounded font-display select-none">
-                    АКЦИЯ
-                  </span>
-                ) : (['raya', 'blade-runner', 'bohemian-rhapsody'].includes(movie.id) || movie.year >= 2017) ? (
+                {movie.year >= 2017 && (
                   <span className="text-indigo-400 font-bold font-mono text-xs px-2 py-0.5 bg-indigo-500/10 border border-indigo-500/20 rounded font-display select-none">
                     НОВИНКА
                   </span>
-                ) : null}
+                )}
                 <span className="text-gray-400 font-mono">{movie.year}</span>
                 <span className="text-gray-400 font-mono">{movie.duration}</span>
-                <span className="bg-slate-800 text-gray-300 text-[10px] font-bold px-2 py-0.5 rounded font-mono">12+</span>
+                <span className="bg-slate-800 text-gray-300 text-[10px] font-bold px-2 py-0.5 rounded font-mono">
+                  12+
+                </span>
               </div>
 
               <div className="flex items-center gap-3 mt-6">
@@ -139,7 +128,9 @@ export default function MovieDetailModal({
                   onClick={() => {
                     if (datesList.length > 0) {
                       setActiveTab('sessions');
-                      document.getElementById('details-tab-anchors')?.scrollIntoView({ behavior: 'smooth' });
+                      document
+                        .getElementById('details-tab-anchors')
+                        ?.scrollIntoView({ behavior: 'smooth' });
                     }
                   }}
                   id="action-btn-play"
@@ -157,7 +148,7 @@ export default function MovieDetailModal({
               <div className="lg:col-span-2 space-y-4">
                 <div className="flex flex-wrap gap-2">
                   {movie.tags.map((tag) => (
-                    <span 
+                    <span
                       key={tag}
                       className="bg-slate-800/40 border border-gray-700/50 text-gray-300 text-xs px-3 py-1 rounded-full font-medium"
                     >
@@ -165,12 +156,10 @@ export default function MovieDetailModal({
                     </span>
                   ))}
                 </div>
-                <p className="text-gray-300 text-sm leading-relaxed">
-                  {movie.description}
-                </p>
+                <p className="text-gray-300 text-sm leading-relaxed">{movie.description}</p>
               </div>
 
-              <div className="bg-slate-950/40 border border-slate-850 rounded-2xl p-4 flex flex-col justify-center space-y-3">
+              <div className="bg-slate-950/40 border border-slate-800 rounded-2xl p-4 flex flex-col justify-center space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-gray-500 text-xs font-mono uppercase">Оценка зрителей</span>
                   <div className="flex items-center gap-1">
@@ -184,12 +173,14 @@ export default function MovieDetailModal({
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-gray-500 text-xs font-mono uppercase">Релиз</span>
-                  <span className="text-white text-sm font-semibold font-mono">{movie.year} год</span>
+                  <span className="text-white text-sm font-semibold font-mono">
+                    {movie.year} год
+                  </span>
                 </div>
               </div>
             </div>
 
-            <div id="details-tab-anchors" className="flex border-b border-slate-805">
+            <div id="details-tab-anchors" className="flex border-b border-slate-800">
               <button
                 onClick={() => setActiveTab('sessions')}
                 id="tab-btn-sessions"
@@ -199,9 +190,9 @@ export default function MovieDetailModal({
               >
                 РАСПИСАНИЕ СЕАНСОВ
                 {activeTab === 'sessions' && (
-                  <motion.div 
-                    layoutId="activeTabUnderline" 
-                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-650" 
+                  <motion.div
+                    layoutId="activeTabUnderline"
+                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600"
                   />
                 )}
               </button>
@@ -214,9 +205,9 @@ export default function MovieDetailModal({
               >
                 ОТЗЫВЫ ЗРИТЕЛЕЙ ({movieReviews.length})
                 {activeTab === 'reviews' && (
-                  <motion.div 
-                    layoutId="activeTabUnderline" 
-                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-650" 
+                  <motion.div
+                    layoutId="activeTabUnderline"
+                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600"
                   />
                 )}
               </button>
@@ -229,7 +220,9 @@ export default function MovieDetailModal({
                     <div className="py-8 text-center bg-slate-950/20 border border-dashed border-gray-800 rounded-xl px-4">
                       <Calendar className="w-8 h-8 text-gray-600 mx-auto mb-2" />
                       <p className="text-gray-400 text-sm">Актуальные сеансы отсутствуют.</p>
-                      <p className="text-gray-600 text-xs mt-1">Ожидайте, администраторы кинотеатра скоро обновят расписание!</p>
+                      <p className="text-gray-600 text-xs mt-1">
+                        Ожидайте, администраторы кинотеатра скоро обновят расписание!
+                      </p>
                     </div>
                   ) : (
                     <div className="space-y-6">
@@ -242,7 +235,7 @@ export default function MovieDetailModal({
                             className={`px-4 py-2 text-xs font-bold rounded-xl border font-mono transition-colors cursor-pointer ${
                               selectedDate === dt
                                 ? 'bg-red-600 text-white border-red-500 shadow-md shadow-red-950/10'
-                                : 'bg-[#12131a]/55 text-slate-400 border-slate-805 hover:bg-[#12131a] hover:border-gray-750'
+                                : 'bg-[#12131a]/55 text-slate-400 border-slate-800 hover:bg-[#12131a] hover:border-gray-700'
                             }`}
                           >
                             {formatTabDate(dt)}
@@ -255,12 +248,14 @@ export default function MovieDetailModal({
                           <div
                             key={session.id}
                             id={`session-card-${session.id}`}
-                            className="bg-slate-950/45 border border-slate-805 rounded-2xl p-4 flex items-center justify-between group hover:border-red-600/20 transition-colors"
+                            className="bg-slate-950/45 border border-slate-800 rounded-2xl p-4 flex items-center justify-between group hover:border-red-600/20 transition-colors"
                           >
                             <div className="space-y-1">
                               <div className="flex items-center gap-2">
                                 <Clock className="w-4 h-4 text-red-500" />
-                                <span className="text-lg font-bold text-white font-mono">{session.time}</span>
+                                <span className="text-lg font-bold text-white font-mono">
+                                  {session.time}
+                                </span>
                               </div>
                               <p className="text-xs text-gray-400 font-medium truncate max-w-[200px]">
                                 {getHallName(session.hallId)}
@@ -269,8 +264,12 @@ export default function MovieDetailModal({
 
                             <div className="flex items-center gap-4">
                               <div className="text-right">
-                                <span className="text-slate-500 text-[10px] block font-mono">БИЛЕТ ОТ</span>
-                                <span className="text-emerald-400 text-sm font-bold font-mono">{session.price} ₽</span>
+                                <span className="text-slate-500 text-[10px] block font-mono">
+                                  БИЛЕТ ОТ
+                                </span>
+                                <span className="text-emerald-400 text-sm font-bold font-mono">
+                                  {session.price} ₽
+                                </span>
                               </div>
 
                               <button
@@ -314,15 +313,16 @@ export default function MovieDetailModal({
                             </span>
                           </div>
 
-                          <div className="flex items-center gap-0.5" aria-label={`Рейтинг ${rev.rating} звёзд`}>
+                          <div
+                            className="flex items-center gap-0.5"
+                            aria-label={`Рейтинг ${rev.rating} звёзд`}
+                          >
                             {Array.from({ length: 5 }).map((_, i) => (
                               <Star
                                 key={i}
                                 className={`w-3.5 h-3.5 ${
-                                  i < rev.rating
-                                    ? 'text-yellow-500 fill-current'
-                                    : 'text-gray-700'
-                                  }`}
+                                  i < rev.rating ? 'text-yellow-500 fill-current' : 'text-gray-700'
+                                }`}
                               />
                             ))}
                           </div>
@@ -352,7 +352,7 @@ export default function MovieDetailModal({
                           value={reviewName}
                           id="review-name-field"
                           onChange={(e) => setReviewName(e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-850 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-red-650 transition-colors"
+                          className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-red-600 transition-colors"
                           placeholder="Пример: Александр С."
                         />
                       </div>
@@ -361,10 +361,15 @@ export default function MovieDetailModal({
                         <label className="block text-[11px] font-mono uppercase text-gray-500 mb-1">
                           Ваш рейтинг фильма
                         </label>
-                        <div className="flex items-center gap-1.5" role="group" aria-label="Рейтинг в звёздах">
+                        <div
+                          className="flex items-center gap-1.5"
+                          role="group"
+                          aria-label="Рейтинг в звёздах"
+                        >
                           {Array.from({ length: 5 }).map((_, i) => {
                             const val = i + 1;
-                            const isFilled = hoverRating !== null ? val <= hoverRating : val <= reviewRating;
+                            const isFilled =
+                              hoverRating !== null ? val <= hoverRating : val <= reviewRating;
                             return (
                               <button
                                 key={i}
@@ -375,7 +380,9 @@ export default function MovieDetailModal({
                                 onClick={() => setReviewRating(val)}
                                 className="text-2xl text-yellow-500 focus:outline-none transition-transform hover:scale-125 cursor-pointer"
                               >
-                                <Star className={`w-6 h-6 ${isFilled ? 'fill-current' : 'text-gray-700'}`} />
+                                <Star
+                                  className={`w-6 h-6 ${isFilled ? 'fill-current' : 'text-gray-700'}`}
+                                />
                               </button>
                             );
                           })}
@@ -393,7 +400,7 @@ export default function MovieDetailModal({
                           value={reviewText}
                           id="review-text-field"
                           onChange={(e) => setReviewText(e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-850 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-red-650 transition-colors resize-none leading-relaxed"
+                          className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-red-600 transition-colors resize-none leading-relaxed"
                         />
                       </div>
 
@@ -407,11 +414,9 @@ export default function MovieDetailModal({
                       </button>
                     </form>
                   </div>
-
                 </div>
               )}
             </div>
-
           </div>
         </div>
       </motion.div>

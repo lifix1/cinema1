@@ -1,15 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
-import { z } from 'zod';
+import type { IdParamDto } from '../dto/common.dto.ts';
+import type { CreateHallDto } from '../dto/hall.dto.ts';
 import { hallService } from '../services/hall.service.ts';
-
-const createHallSchema = z.object({
-  name: z.string().min(1, 'Название зала обязательно'),
-  rows: z.number().int().min(1).max(30),
-  seatsPerRow: z.number().int().min(1).max(40),
-  vipRows: z.array(z.number().int().min(1)).optional(),
-  screenType: z.string().optional(),
-  soundSystem: z.string().optional(),
-});
 
 export class HallController {
   async getAll(_req: Request, res: Response, next: NextFunction) {
@@ -23,8 +15,10 @@ export class HallController {
 
   async getSeats(req: Request, res: Response, next: NextFunction) {
     try {
-      const id = z.string().min(1).parse(req.params.id);
-      const result = await hallService.getHallSeats(id);
+      const params = (res.locals.validatedParams as IdParamDto | undefined) || {
+        id: req.params.id,
+      };
+      const result = await hallService.getHallSeats(params.id);
       return res.status(200).json(result);
     } catch (error) {
       return next(error);
@@ -33,7 +27,7 @@ export class HallController {
 
   async create(req: Request, res: Response, next: NextFunction) {
     try {
-      const payload = createHallSchema.parse(req.body);
+      const payload = req.body as CreateHallDto;
       const created = await hallService.createHall(payload);
       return res.status(201).json(created);
     } catch (error) {

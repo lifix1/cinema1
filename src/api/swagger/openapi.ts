@@ -20,6 +20,8 @@ export const openApiSpec = {
     { name: 'Sessions', description: 'Расписание сеансов и доступность кресел' },
     { name: 'Bookings', description: 'Оформление, проверка, оплата и отмена бронирований' },
     { name: 'Reviews', description: 'Отзывы зрителей и модерация' },
+    { name: 'TMDB', description: 'Прокси-маршруты для поиска и импорта фильмов из TMDB' },
+    { name: 'Logs', description: 'Журнал ошибок приложения в MongoDB' },
   ],
   components: {
     securitySchemes: {
@@ -446,6 +448,63 @@ export const openApiSpec = {
         },
         responses: {
           200: { description: 'Статус публикации обновлен' },
+        },
+      },
+    },
+    '/api/v1/tmdb/trending': {
+      get: {
+        tags: ['TMDB'],
+        summary: 'Список популярных фильмов дня из TMDB',
+        description: 'Доступ: Guest (Public)',
+        responses: {
+          200: { description: 'Массив фильмов из трендов TMDB' },
+          503: { description: 'Токен TMDB не настроен на сервере' },
+        },
+      },
+    },
+    '/api/v1/tmdb/search': {
+      get: {
+        tags: ['TMDB'],
+        summary: 'Поиск фильмов в базе TMDB',
+        description: 'Доступ: Guest (Public)',
+        parameters: [
+          { name: 'q', in: 'query', required: true, schema: { type: 'string', example: 'Интерстеллар' } },
+        ],
+        responses: {
+          200: { description: 'Результаты поиска TMDB' },
+          400: { description: 'Отсутствует поисковый запрос' },
+          503: { description: 'Токен TMDB не настроен на сервере' },
+        },
+      },
+    },
+    '/api/v1/tmdb/movies/{id}': {
+      get: {
+        tags: ['TMDB'],
+        summary: 'Детальная информация о фильме из TMDB по ID',
+        description: 'Доступ: Guest (Public)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer', example: 157336 } }],
+        responses: {
+          200: { description: 'Детали фильма TMDB' },
+          503: { description: 'Токен TMDB не настроен на сервере' },
+        },
+      },
+    },
+    '/api/v1/logs/errors': {
+      get: {
+        tags: ['Logs'],
+        summary: 'Получение журнала ошибок API из MongoDB',
+        description: 'Доступ: Admin',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 20, minimum: 1, maximum: 100 } },
+          { name: 'statusCode', in: 'query', schema: { type: 'integer', minimum: 100, maximum: 599 } },
+          { name: 'errorCode', in: 'query', schema: { type: 'string', example: 'VALIDATION_ERROR' } },
+        ],
+        responses: {
+          200: { description: 'Список записей об ошибках из MongoDB' },
+          401: { description: 'Не авторизован' },
+          403: { description: 'Требуется роль Admin' },
+          503: { description: 'База данных MongoDB недоступна' },
         },
       },
     },

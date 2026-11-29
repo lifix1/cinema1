@@ -1,26 +1,13 @@
 import type { NextFunction, Request, Response } from 'express';
-import { z } from 'zod';
+import type { LoginDto, RegisterDto } from '../dto/auth.dto.ts';
 import { AppError } from '../errors/app-error.ts';
 import { authService } from '../services/auth.service.ts';
 import type { AuthenticatedRequest } from '../types/api.types.ts';
 
-const registerSchema = z.object({
-  email: z.string().email('Некорректный формат email'),
-  password: z.string().min(6, 'Пароль должен содержать минимум 6 символов'),
-  firstName: z.string().min(1, 'Имя обязательно'),
-  lastName: z.string().min(1, 'Фамилия обязательна'),
-  phone: z.string().optional(),
-});
-
-const loginSchema = z.object({
-  email: z.string().email('Некорректный формат email'),
-  password: z.string().min(1, 'Пароль обязателен'),
-});
-
 export class AuthController {
   async register(req: Request, res: Response, next: NextFunction) {
     try {
-      const payload = registerSchema.parse(req.body);
+      const payload = req.body as RegisterDto;
       const result = await authService.register(payload);
       return res.status(201).json(result);
     } catch (error) {
@@ -30,7 +17,7 @@ export class AuthController {
 
   async login(req: Request, res: Response, next: NextFunction) {
     try {
-      const payload = loginSchema.parse(req.body);
+      const payload = req.body as LoginDto;
       const result = await authService.login(payload);
       return res.status(200).json(result);
     } catch (error) {

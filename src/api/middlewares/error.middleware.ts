@@ -1,65 +1,101 @@
 import type { NextFunction, Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
-import { ZodError } from 'zod';
 import { AppError } from '../errors/app-error.ts';
+import { errorLogService } from '../services/error-log.service.ts';
+import type { AuthenticatedRequest } from '../types/api.types.ts';
 
-export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
+interface ResolvedError {
+  statusCode: number;
+  errorCode: string;
+  publicMessage: string;
+  internalMessage: string;
+  details?: unknown;
+}
+
+function resolveError(err: unknown): ResolvedError {
   if (err instanceof AppError) {
-    return res.status(err.statusCode).json({
-      error: err.code,
-      message: err.message,
-      ...(err.details !== undefined ? { details: err.details } : {}),
-    });
-  }
-
-  if (err instanceof ZodError) {
-    return res.status(400).json({
-      error: 'VALIDATION_ERROR',
-      message: 'Ошибка валидации входных данных',
-      details: err.issues.map((issue) => ({
-        field: issue.path.join('.'),
-        message: issue.message,
-      })),
-    });
+    return {
+      statusCode: err.statusCode,
+      errorCode: err.code,
+      publicMessage: err.message,
+      internalMessage: err.message,
+      details: err.details,
+    };
   }
 
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     if (err.code === 'P2002') {
-      return res.status(409).json({
-        error: 'CONFLICT',
-        message: 'Запись с такими уникальными данными уже существует',
-      });
+      return {
+        statusCode: 409,
+        errorCode: 'CONFLICT',
+        publicMessage: 'Запись с такими уникальными данными уже существует',
+        internalMessage: err.message,
+      };
     }
     if (err.code === 'P2025') {
-      return res.status(404).json({
-        error: 'NOT_FOUND',
-        message: 'Запрашиваемый ресурс не найден',
-      });
+      return {
+        statusCode: 404,
+        errorCode: 'NOT_FOUND',
+        publicMessage: 'Запрашиваемый ресурс не найден',
+        internalMessage: err.message,
+      };
     }
     if (err.code === 'P2003') {
-      return res.status(400).json({
-        error: 'FOREIGN_KEY_VIOLATION',
-        message: 'Указана ссылка на несуществующую связанную запись',
-      });
+      return {
+        statusCode: 400,
+        errorCode: 'FOREIGN_KEY_VIOLATION',
+        publicMessage: 'Указана ссылка на несуществующую связанную запись',
+        internalMessage: err.message,
+      };
     }
     if (err.code === 'P1000' || err.code === 'P1001' || err.code === 'P1003') {
-      return res.status(503).json({
-        error: 'DATABASE_UNAVAILABLE',
-        message: 'База данных PostgreSQL недоступна',
-      });
+      return {
+        statusCode: 503,
+        errorCode: 'DATABASE_UNAVAILABLE',
+        publicMessage: 'База данных PostgreSQL недоступна',
+        internalMessage: err.message,
+      };
     }
   }
 
   if (err instanceof Prisma.PrismaClientInitializationError) {
-    return res.status(503).json({
-      error: 'DATABASE_UNAVAILABLE',
-      message: 'Не удалось подключиться к базе данных PostgreSQL',
-    });
+    return {
+      statusCode: 503,
+      errorCode: 'DATABASE_UNAVAILABLE',
+      publicMessage: 'Не удалось подключиться к базе данных PostgreSQL',
+      internalMessage: err.message,
+    };
   }
 
-  const message = err instanceof Error ? err.message : 'Внутренняя ошибка сервера';
-  return res.status(500).json({
-    error: 'INTERNAL_SERVER_ERROR',
-    message,
+  return {
+    statusCode: 500,
+    errorCode: 'INTERNAL_SERVER_ERROR',
+    publicMessage: 'Внутренняя ошибка сервера',
+    internalMessage: err instanceof Error ? err.message : 'Unknown error',
+  };
+}
+
+export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction) {
+  const resolved = resolveError(err);
+  const authReq = req as AuthenticatedRequest;
+
+  void errorLogService.logError({
+    level: resolved.statusCode >= 500 ? 'ERROR' : 'WARN',
+    statusCode: resolved.statusCode,
+    errorCode: resolved.errorCode,
+    message: resolved.internalMessage,
+    stack: err instanceof Error ? err.stack : undefined,
+    method: req.method,
+    path: req.path,
+    userId: authReq.user?.id,
+    userRole: authReq.user?.role,
+    details: resolved.details,
+    userAgent: req.headers['user-agent'],
+  });
+
+  return res.status(resolved.statusCode).json({
+    error: resolved.errorCode,
+    message: resolved.publicMessage,
+    ...(resolved.details !== undefined ? { details: resolved.details } : {}),
   });
 }

@@ -28,7 +28,7 @@ export default function HeroCarousel({
           <img
             src={activeSlide.backdropUrl}
             alt={activeSlide.title}
-            className="absolute inset-0 w-full h-full object-cover select-none transform scale-102 transition-transform duration-1000 ease-out"
+            className="absolute inset-0 w-full h-full object-cover select-none transform scale-[1.02] transition-transform duration-1000 ease-out"
             referrerPolicy="no-referrer"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-black via-black/60 to-transparent z-10" />

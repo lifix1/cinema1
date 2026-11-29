@@ -1,7 +1,10 @@
+import { getMongoStatus } from '../../db/mongo.ts';
 import { healthRepository } from '../repositories/health.repository.ts';
 
 export class HealthService {
   async getHealthStatus() {
+    const mongodb = getMongoStatus();
+
     try {
       const db = await healthRepository.checkDatabase();
       return {
@@ -11,6 +14,7 @@ export class HealthService {
           provider: 'PostgreSQL',
           latencyMs: db.latencyMs,
         },
+        mongodb,
         timestamp: new Date().toISOString(),
       };
     } catch {
@@ -20,6 +24,7 @@ export class HealthService {
           status: 'DISCONNECTED',
           provider: 'PostgreSQL',
         },
+        mongodb,
         timestamp: new Date().toISOString(),
       };
     }

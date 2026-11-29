@@ -1,7 +1,27 @@
 import { useState, useEffect } from 'react';
-import { Film, Calendar, Coins, Sliders, Trash2, PlusCircle, Check, Info, Sparkles, Search, Loader, RefreshCw } from 'lucide-react';
+import {
+  Film,
+  Calendar,
+  Coins,
+  Sliders,
+  Trash2,
+  PlusCircle,
+  Check,
+  Info,
+  Sparkles,
+  Search,
+  Loader,
+  RefreshCw,
+} from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { searchMovies, getTrendingMovies, getMovieDetails } from '../lib/tmdb.js';
+
+const DEFAULT_POSTER =
+  'https://images.unsplash.com/photo-1540959733332-eab4deceeaf7?w=600&auto=format&fit=crop&q=80';
+const DEFAULT_BACKDROP =
+  'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=1600&auto=format&fit=crop&q=80';
+const TMDB_FALLBACK_POSTER =
+  'https://images.unsplash.com/photo-1540959733332-eab4deceeaf7?w=500&auto=format&fit=crop&q=80';
 
 export default function AdminPanel({
   movies,
@@ -13,38 +33,35 @@ export default function AdminPanel({
   onDeleteMovie,
 }) {
   const [activeSubTab, setActiveSubTab] = useState('sessions');
+  const [confirmingDeleteId, setConfirmingDeleteId] = useState(null);
 
   const [tmdbSearchQuery, setTmdbSearchQuery] = useState('');
   const [tmdbResults, setTmdbResults] = useState([]);
   const [tmdbLoading, setTmdbLoading] = useState(false);
   const [tmdbError, setTmdbError] = useState(null);
   const [tmdbImportingId, setTmdbImportingId] = useState(null);
-  const [tmdbImportedIds, setTmdbImportedIds] = useState(() => {
-    return movies.map(m => m.id);
-  });
+  const [tmdbImportedIds, setTmdbImportedIds] = useState(() => movies.map((m) => m.id));
   const [trendingMovies, setTrendingMovies] = useState([]);
   const [activeTrendingPage, setActiveTrendingPage] = useState(true);
 
   useEffect(() => {
     let active = true;
     const fetchTrends = async () => {
-      try {
-        const trends = await getTrendingMovies();
-        if (active && trends) {
-          setTrendingMovies(trends);
-        }
-      } catch (err) {
-        console.error("Failed to load TMDB Trends:", err);
+      const trends = await getTrendingMovies();
+      if (active && Array.isArray(trends)) {
+        setTrendingMovies(trends);
       }
     };
     fetchTrends();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleTmdbSearch = async (e) => {
     if (e) e.preventDefault();
     if (!tmdbSearchQuery.trim()) return;
-    
+
     setTmdbLoading(true);
     setTmdbError(null);
     setActiveTrendingPage(false);
@@ -53,7 +70,9 @@ export default function AdminPanel({
       const results = await searchMovies(tmdbSearchQuery);
       setTmdbResults(results);
     } catch (err) {
-      setTmdbError('Не удалось выполнить поиск. Проверьте соединение или API ключ.');
+      setTmdbError(
+        err?.message || 'Не удалось выполнить поиск. Проверьте соединение или настройки TMDB на сервере.'
+      );
     } finally {
       setTmdbLoading(false);
     }
@@ -61,27 +80,30 @@ export default function AdminPanel({
 
   const handleImportTmdbMovie = async (tmdbId) => {
     setTmdbImportingId(tmdbId);
+    setTmdbError(null);
     try {
       const details = await getMovieDetails(tmdbId);
-      if (details) {
-        const alreadyExists = movies.some(m => m.id === details.id);
-        if (alreadyExists) {
-          setTmdbImportedIds(prev => [...prev, details.id]);
-          return;
-        }
-
-        onAddMovie(details);
-        setTmdbImportedIds(prev => [...prev, details.id]);
+      if (!details) {
+        setTmdbError('Не удалось получить данные фильма из TMDB.');
+        return;
       }
-    } catch (err) {
-      console.error(err);
+      const alreadyExists = movies.some((m) => m.id === details.id);
+      if (alreadyExists) {
+        setTmdbImportedIds((prev) => (prev.includes(details.id) ? prev : [...prev, details.id]));
+        return;
+      }
+
+      onAddMovie(details);
+      setTmdbImportedIds((prev) => [...prev, details.id]);
+    } catch {
+      setTmdbError('Ошибка при импорте фильма из TMDB.');
     } finally {
       setTmdbImportingId(null);
     }
   };
 
   useEffect(() => {
-    setTmdbImportedIds(movies.map(m => m.id));
+    setTmdbImportedIds(movies.map((m) => m.id));
   }, [movies]);
 
   const [movieTitle, setMovieTitle] = useState('');
@@ -105,11 +127,6 @@ export default function AdminPanel({
     e.preventDefault();
     if (!movieTitle.trim()) return;
 
-    const fallbackPoster = moviePoster.trim() || 
-      'https://images.unsplash.com/photo-1540959733332-eab4deceeaf7?w=600&auto=format&fit=crop&q=80';
-    const fallbackBackdrop = movieBackdrop.trim() || 
-      'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=1600&auto=format&fit=crop&q=80';
-
     const tagsArr = movieTags
       .split(',')
       .map((t) => t.trim())
@@ -126,8 +143,8 @@ export default function AdminPanel({
       tags: tagsArr.length > 0 ? tagsArr : ['Кино'],
       duration: movieDuration,
       description: movieDesc.trim(),
-      posterUrl: fallbackPoster,
-      backdropUrl: fallbackBackdrop,
+      posterUrl: moviePoster.trim() || DEFAULT_POSTER,
+      backdropUrl: movieBackdrop.trim() || DEFAULT_BACKDROP,
       rating: 4.5,
     });
 
@@ -139,7 +156,7 @@ export default function AdminPanel({
     setMovieDesc('');
     setMoviePoster('');
     setMovieBackdrop('');
-    
+
     setMovieShowConfirmation(true);
     setTimeout(() => setMovieShowConfirmation(false), 3000);
   };
@@ -161,13 +178,11 @@ export default function AdminPanel({
     setTimeout(() => setSessionShowConfirmation(false), 3000);
   };
 
-  const getMovieTitle = (id) => {
-    return movies.find((m) => m.id === id)?.title || 'Неизвестный фильм';
-  };
+  const getMovieTitle = (id) =>
+    movies.find((m) => m.id === id)?.title || 'Неизвестный фильм';
 
-  const getHallName = (id) => {
-    return halls.find((h) => h.id === id)?.name || 'Неизвестный зал';
-  };
+  const getHallName = (id) =>
+    halls.find((h) => h.id === id)?.name || 'Неизвестный зал';
 
   return (
     <div className="space-y-6">
@@ -251,7 +266,9 @@ export default function AdminPanel({
         {activeSubTab === 'sessions' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold font-display text-white">Действующие сеансы в расписании</h3>
+              <h3 className="text-lg font-bold font-display text-white">
+                Действующие сеансы в расписании
+              </h3>
               <span className="text-xs font-mono text-gray-500">
                 Сортировка: Ближайшие даты
               </span>
@@ -269,12 +286,12 @@ export default function AdminPanel({
                     <th className="py-3 px-4 text-right">Действие</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-850">
-                  {sessions
-                    .sort((a,b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))
+                <tbody className="divide-y divide-slate-800">
+                  {[...sessions]
+                    .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))
                     .map((sess) => (
-                      <tr 
-                        key={sess.id} 
+                      <tr
+                        key={sess.id}
                         id={`admin-table-row-${sess.id}`}
                         className="hover:bg-slate-900/45 text-gray-200 transition-colors"
                       >
@@ -283,10 +300,15 @@ export default function AdminPanel({
                         </td>
                         <td className="py-3.5 px-4 text-gray-400">{getHallName(sess.hallId)}</td>
                         <td className="py-3.5 px-4 font-mono">
-                          {new Date(sess.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}
+                          {new Date(sess.date).toLocaleDateString('ru-RU', {
+                            day: 'numeric',
+                            month: 'short',
+                          })}
                         </td>
                         <td className="py-3.5 px-4 font-bold font-mono text-red-500">{sess.time}</td>
-                        <td className="py-3.5 px-4 font-mono text-emerald-400 font-semibold">{sess.price} ₽</td>
+                        <td className="py-3.5 px-4 font-mono text-emerald-400 font-semibold">
+                          {sess.price} ₽
+                        </td>
                         <td className="py-3.5 px-4 text-right">
                           <button
                             onClick={() => onDeleteSession(sess.id)}
@@ -317,7 +339,9 @@ export default function AdminPanel({
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-slate-800 pb-4">
               <div>
-                <h3 className="text-lg font-bold font-display text-white">Фильмы в прокате кинотеатра</h3>
+                <h3 className="text-lg font-bold font-display text-white">
+                  Фильмы в прокате кинотеатра
+                </h3>
                 <p className="text-gray-400 text-xs mt-0.5">
                   Управляйте активным кинокаталогом. При удалении фильма все его связанные сеансы также будут автоматически сняты с расписания.
                 </p>
@@ -328,61 +352,88 @@ export default function AdminPanel({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {movies.map((movie) => (
-                <div 
-                  key={movie.id} 
-                  id={`admin-movie-card-${movie.id}`}
-                  className="bg-[#15161f]/60 border border-slate-800 rounded-2xl p-4 flex gap-4 hover:border-slate-700 hover:bg-[#15161f] transition-all group"
-                >
-                  <img 
-                    src={movie.posterUrl} 
-                    alt={movie.title} 
-                    className="w-16 h-24 sm:w-20 sm:h-28 object-cover rounded-xl border border-slate-800 flex-shrink-0"
-                    referrerPolicy="no-referrer"
-                  />
-                  
-                  <div className="flex-grow flex flex-col justify-between min-w-0">
-                    <div>
-                      <h4 className="font-bold text-white text-sm sm:text-base truncate group-hover:text-red-500 transition-all">
-                        {movie.title}
-                      </h4>
-                      <p className="text-xs text-gray-400 font-mono truncate">
-                        {movie.originalTitle || movie.title} ({movie.year})
-                      </p>
-                      <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                        <span className="text-[10px] font-mono bg-slate-900 border border-slate-800 text-slate-400 px-2 py-0.5 rounded-md">
-                          {movie.duration}
-                        </span>
-                        <span className="text-[10px] text-amber-500 font-bold font-mono">
-                          ★ {movie.rating?.toFixed(1) || 'N/A'}
-                        </span>
-                      </div>
-                      <div className="flex gap-1 mt-2 flex-wrap">
-                        {movie.tags?.slice(0, 3).map((tag, idx) => (
-                          <span key={idx} className="text-[9px] bg-red-650/10 text-red-500 px-1.5 py-0.5 rounded border border-red-500/10">
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
+              {movies.map((movie) => {
+                const isConfirming = confirmingDeleteId === movie.id;
 
-                    <div className="flex justify-end pt-2">
-                      <button
-                        onClick={() => {
-                          if (window.confirm(`Вы уверены, что хотите снять фильм «${movie.title}» с проката? Все запланированные сеансы этого фильма также будут аннулированы.`)) {
-                            onDeleteMovie(movie.id);
-                          }
-                        }}
-                        id={`delete-movie-btn-${movie.id}`}
-                        className="bg-rose-500/10 hover:bg-rose-600 hover:text-white text-rose-400 text-xs font-semibold px-3 py-1.5 rounded-xl border border-rose-500/20 hover:border-transparent transition-all cursor-pointer inline-flex items-center gap-1.5"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        Снять с проката
-                      </button>
+                return (
+                  <div
+                    key={movie.id}
+                    id={`admin-movie-card-${movie.id}`}
+                    className="bg-[#15161f]/60 border border-slate-800 rounded-2xl p-4 flex gap-4 hover:border-slate-700 hover:bg-[#15161f] transition-all group"
+                  >
+                    <img
+                      src={movie.posterUrl}
+                      alt={movie.title}
+                      className="w-16 h-24 sm:w-20 sm:h-28 object-cover rounded-xl border border-slate-800 flex-shrink-0"
+                      referrerPolicy="no-referrer"
+                    />
+
+                    <div className="flex-grow flex flex-col justify-between min-w-0">
+                      <div>
+                        <h4 className="font-bold text-white text-sm sm:text-base truncate group-hover:text-red-500 transition-all">
+                          {movie.title}
+                        </h4>
+                        <p className="text-xs text-gray-400 font-mono truncate">
+                          {movie.originalTitle || movie.title} ({movie.year})
+                        </p>
+                        <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                          <span className="text-[10px] font-mono bg-slate-900 border border-slate-800 text-slate-400 px-2 py-0.5 rounded-md">
+                            {movie.duration}
+                          </span>
+                          <span className="text-[10px] text-amber-500 font-bold font-mono">
+                            ★ {movie.rating?.toFixed(1) || 'N/A'}
+                          </span>
+                        </div>
+                        <div className="flex gap-1 mt-2 flex-wrap">
+                          {movie.tags?.slice(0, 3).map((tag, idx) => (
+                            <span
+                              key={idx}
+                              className="text-[9px] bg-red-600/10 text-red-500 px-1.5 py-0.5 rounded border border-red-500/10"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex justify-end items-center gap-2 pt-2">
+                        {isConfirming ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmingDeleteId(null)}
+                              className="px-2.5 py-1.5 rounded-xl bg-slate-800 text-gray-300 hover:text-white text-xs font-semibold cursor-pointer"
+                            >
+                              Отмена
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onDeleteMovie(movie.id);
+                                setConfirmingDeleteId(null);
+                              }}
+                              id={`confirm-delete-movie-btn-${movie.id}`}
+                              className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer"
+                            >
+                              Подтвердить удаление
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmingDeleteId(movie.id)}
+                            id={`delete-movie-btn-${movie.id}`}
+                            className="bg-rose-500/10 hover:bg-rose-600 hover:text-white text-rose-400 text-xs font-semibold px-3 py-1.5 rounded-xl border border-rose-500/20 hover:border-transparent transition-all cursor-pointer inline-flex items-center gap-1.5"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Снять с проката
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
 
               {movies.length === 0 && (
                 <div className="col-span-2 text-center py-12 text-gray-500 bg-slate-950/70 border border-slate-800 rounded-2xl text-xs">
@@ -407,8 +458,8 @@ export default function AdminPanel({
               </div>
 
               <div className="flex items-center gap-2 bg-rose-950/15 border border-rose-500/20 px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold text-rose-400">
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping" />
-                API КЛЮЧ АКТИВЕН
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                SERVER TMDB PROXY
               </div>
             </div>
 
@@ -429,7 +480,11 @@ export default function AdminPanel({
                   disabled={tmdbLoading}
                   className="px-6 py-3 bg-rose-600 hover:bg-rose-500 disabled:bg-rose-800 text-white font-bold text-xs sm:text-sm rounded-2xl transition-all shadow-md active:scale-95 cursor-pointer flex items-center gap-2"
                 >
-                  {tmdbLoading ? <Loader className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+                  {tmdbLoading ? (
+                    <Loader className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Search className="w-4 h-4" />
+                  )}
                   <span>Найти</span>
                 </button>
                 {!activeTrendingPage && (
@@ -439,6 +494,7 @@ export default function AdminPanel({
                       setTmdbSearchQuery('');
                       setActiveTrendingPage(true);
                       setTmdbResults([]);
+                      setTmdbError(null);
                     }}
                     className="px-4 py-3 bg-slate-900 border border-slate-800 hover:border-slate-700 text-gray-400 hover:text-white font-bold text-xs sm:text-sm rounded-2xl transition-all cursor-pointer flex items-center gap-1.5"
                   >
@@ -474,95 +530,117 @@ export default function AdminPanel({
               {tmdbLoading ? (
                 <div className="flex flex-col items-center justify-center py-20 gap-3">
                   <div className="w-10 h-10 border-4 border-rose-500/20 border-t-rose-600 rounded-full animate-spin" />
-                  <p className="text-gray-400 text-xs font-mono">Выполняем безопасный поиск в базе TMDB...</p>
+                  <p className="text-gray-400 text-xs font-mono">Выполняем поиск в базе TMDB...</p>
                 </div>
               ) : (
-                <>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                    {(activeTrendingPage ? trendingMovies : tmdbResults).map((movie) => {
-                      const completeId = `tmdb-${movie.id}`;
-                      const isAlreadyImported = tmdbImportedIds.includes(completeId);
-                      const isImporting = tmdbImportingId === movie.id;
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                  {(activeTrendingPage ? trendingMovies : tmdbResults).map((movie) => {
+                    const completeId = `tmdb-${movie.id}`;
+                    const isAlreadyImported = tmdbImportedIds.includes(completeId);
+                    const isImporting = tmdbImportingId === movie.id;
 
-                      return (
-                        <div
-                          key={movie.id}
-                          className="group relative flex flex-col bg-[#0b0c10]/80 border border-slate-850 rounded-2xl overflow-hidden shadow-lg hover:border-slate-750 transition-all hover:scale-[1.02]"
-                        >
-                          <div className="relative aspect-[2/3] w-full bg-slate-950 overflow-hidden">
-                            <img
-                              src={movie.poster_path ? `https://image.tmdb.org/t/p/w500${movie.poster_path}` : 'https://images.unsplash.com/photo-1540959733332-eab4deceeaf7?w=500&auto=format&fit=crop&q=80'}
-                              alt={movie.title}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                              loading="lazy"
-                              referrerPolicy="no-referrer"
-                            />
+                    return (
+                      <div
+                        key={movie.id}
+                        className="group relative flex flex-col bg-[#0b0c10]/80 border border-slate-800 rounded-2xl overflow-hidden shadow-lg hover:border-slate-700 transition-all hover:scale-[1.02]"
+                      >
+                        <div className="relative aspect-[2/3] w-full bg-slate-950 overflow-hidden">
+                          <img
+                            src={
+                              movie.poster_path
+                                ? `https://image.tmdb.org/t/p/w500${movie.poster_path}`
+                                : TMDB_FALLBACK_POSTER
+                            }
+                            alt={movie.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                          />
 
-                            {movie.vote_average > 0 && (
-                              <div className="absolute top-2.5 left-2.5 px-2 py-1 rounded-lg bg-slate-950/80 backdrop-blur-md border border-slate-800 text-[10px] font-black font-mono text-amber-400 flex items-center gap-0.5 shadow-md">
-                                <span>★</span>
-                                <span>{(movie.vote_average / 2).toFixed(1)}</span>
-                              </div>
-                            )}
-
-                            {movie.release_date && (
-                              <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-slate-950/85 text-[10px] font-bold font-mono text-gray-400 shadow-md">
-                                {movie.release_date.split('-')[0]}
-                              </div>
-                            )}
-
-                            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950 via-slate-950/70 to-transparent p-3 pt-10 translate-y-full group-hover:translate-y-0 transition-transform duration-300">
-                              <p className="text-[10px] leading-relaxed text-gray-300 line-clamp-4">
-                                {movie.overview || 'Сюжетное описание для этого фильма пока не добавлено на русском языке.'}
-                              </p>
+                          {movie.vote_average > 0 && (
+                            <div className="absolute top-2.5 left-2.5 px-2 py-1 rounded-lg bg-slate-950/80 backdrop-blur-md border border-slate-800 text-[10px] font-black font-mono text-amber-400 flex items-center gap-0.5 shadow-md">
+                              <span>★</span>
+                              <span>{(movie.vote_average / 2).toFixed(1)}</span>
                             </div>
-                          </div>
+                          )}
 
-                          <div className="p-3.5 flex-grow flex flex-col justify-between gap-3">
-                            <div className="space-y-1">
-                              <h5 className="text-xs font-black text-white leading-tight line-clamp-1 group-hover:text-rose-450 transition-colors" title={movie.title}>
-                                {movie.title}
-                              </h5>
-                              <p className="text-[9px] font-mono text-gray-500 line-clamp-1" title={movie.original_title}>
-                                {movie.original_title}
-                              </p>
+                          {movie.release_date && (
+                            <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-slate-950/85 text-[10px] font-bold font-mono text-gray-400 shadow-md">
+                              {movie.release_date.split('-')[0]}
                             </div>
+                          )}
 
-                            {isAlreadyImported ? (
-                              <div className="w-full py-2 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-xl text-[10px] font-extrabold flex items-center justify-center gap-1">
-                                <Check className="w-3.5 h-3.5" />
-                                <span>Импортирован</span>
-                              </div>
-                            ) : (
-                              <button
-                                onClick={() => handleImportTmdbMovie(movie.id)}
-                                disabled={isImporting}
-                                className="w-full py-2 bg-slate-900 hover:bg-rose-600 border border-slate-800 hover:border-rose-500 text-gray-300 hover:text-white rounded-xl text-[10px] font-extrabold transition-all cursor-pointer flex items-center justify-center gap-1 active:scale-[0.96] shadow-sm select-none"
-                              >
-                                {isImporting ? (
-                                  <Loader className="w-3 h-3 animate-spin text-white" />
-                                ) : (
-                                  <PlusCircle className="w-3 h-3" />
-                                )}
-                                <span>{isImporting ? 'Импорт...' : 'Добавить'}</span>
-                              </button>
-                            )}
+                          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950 via-slate-950/70 to-transparent p-3 pt-10 translate-y-full group-hover:translate-y-0 transition-transform duration-300">
+                            <p className="text-[10px] leading-relaxed text-gray-300 line-clamp-4">
+                              {movie.overview ||
+                                'Сюжетное описание для этого фильма пока не добавлено на русском языке.'}
+                            </p>
                           </div>
                         </div>
-                      );
-                    })}
 
-                    {!activeTrendingPage && tmdbResults.length === 0 && (
-                      <div className="col-span-full py-16 text-center border border-dashed border-slate-800 rounded-3xl space-y-2">
-                        <Film className="w-8 h-8 text-gray-500 mx-auto" />
-                        <p className="text-gray-400 text-xs sm:text-sm font-semibold">Фильмы не найдены</p>
-                        <p className="text-gray-500 text-[11px] max-w-xs mx-auto leading-relaxed">
-                          Убедитесь, что название введено корректно, или нажмите кнопку «Тренды», чтобы сбросить фильтр.
-                        </p>
+                        <div className="p-3.5 flex-grow flex flex-col justify-between gap-3">
+                          <div className="space-y-1">
+                            <h5
+                              className="text-xs font-black text-white leading-tight line-clamp-1 group-hover:text-rose-400 transition-colors"
+                              title={movie.title}
+                            >
+                              {movie.title}
+                            </h5>
+                            <p
+                              className="text-[9px] font-mono text-gray-500 line-clamp-1"
+                              title={movie.original_title}
+                            >
+                              {movie.original_title}
+                            </p>
+                          </div>
+
+                          {isAlreadyImported ? (
+                            <div className="w-full py-2 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-xl text-[10px] font-extrabold flex items-center justify-center gap-1">
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Импортирован</span>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleImportTmdbMovie(movie.id)}
+                              disabled={isImporting}
+                              className="w-full py-2 bg-slate-900 hover:bg-rose-600 border border-slate-800 hover:border-rose-500 text-gray-300 hover:text-white rounded-xl text-[10px] font-extrabold transition-all cursor-pointer flex items-center justify-center gap-1 active:scale-[0.96] shadow-sm select-none"
+                            >
+                              {isImporting ? (
+                                <Loader className="w-3 h-3 animate-spin text-white" />
+                              ) : (
+                                <PlusCircle className="w-3 h-3" />
+                              )}
+                              <span>{isImporting ? 'Импорт...' : 'Добавить'}</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    )}
-                  </div>
-                </>
+                    );
+                  })}
+
+                  {!activeTrendingPage && tmdbResults.length === 0 && (
+                    <div className="col-span-full py-16 text-center border border-dashed border-slate-800 rounded-3xl space-y-2">
+                      <Film className="w-8 h-8 text-gray-500 mx-auto" />
+                      <p className="text-gray-400 text-xs sm:text-sm font-semibold">Фильмы не найдены</p>
+                      <p className="text-gray-500 text-[11px] max-w-xs mx-auto leading-relaxed">
+                        Убедитесь, что название введено корректно, или нажмите кнопку «Тренды», чтобы сбросить фильтр.
+                      </p>
+                    </div>
+                  )}
+
+                  {activeTrendingPage && trendingMovies.length === 0 && (
+                    <div className="col-span-full py-16 text-center border border-dashed border-slate-800 rounded-3xl space-y-2">
+                      <Film className="w-8 h-8 text-gray-500 mx-auto" />
+                      <p className="text-gray-400 text-xs sm:text-sm font-semibold">
+                        Тренды TMDB недоступны
+                      </p>
+                      <p className="text-gray-500 text-[11px] max-w-sm mx-auto leading-relaxed">
+                        Укажите TMDB_READ_TOKEN в переменных окружения сервера, чтобы загружать фильмы напрямую из базы TMDB.
+                      </p>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           </div>
@@ -577,7 +655,9 @@ export default function AdminPanel({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-mono uppercase text-gray-400 mb-1">Название фильма (Рус.) *</label>
+                <label className="block text-xs font-mono uppercase text-gray-400 mb-1">
+                  Название фильма (Рус.) *
+                </label>
                 <input
                   type="text"
                   required
@@ -585,24 +665,28 @@ export default function AdminPanel({
                   value={movieTitle}
                   id="admin-form-movie-title"
                   onChange={(e) => setMovieTitle(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-650 text-sm"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-600 text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-mono uppercase text-gray-400 mb-1">Оригинальное название *</label>
+                <label className="block text-xs font-mono uppercase text-gray-400 mb-1">
+                  Оригинальное название *
+                </label>
                 <input
                   type="text"
                   placeholder="Пример: Deadpool & Wolverine"
                   value={movieOrigTitle}
                   id="admin-form-movie-origtitle"
                   onChange={(e) => setMovieOrigTitle(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-650 text-sm"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-600 text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-mono uppercase text-gray-400 mb-1">Год выпуска *</label>
+                <label className="block text-xs font-mono uppercase text-gray-400 mb-1">
+                  Год выпуска *
+                </label>
                 <input
                   type="number"
                   min="1900"
@@ -611,12 +695,14 @@ export default function AdminPanel({
                   value={movieYear}
                   id="admin-form-movie-year"
                   onChange={(e) => setMovieYear(Number(e.target.value))}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-650 text-sm font-mono"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-600 text-sm font-mono"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-mono uppercase text-gray-400 mb-1">Продолжительность *</label>
+                <label className="block text-xs font-mono uppercase text-gray-400 mb-1">
+                  Продолжительность *
+                </label>
                 <input
                   type="text"
                   required
@@ -624,51 +710,59 @@ export default function AdminPanel({
                   value={movieDuration}
                   id="admin-form-movie-duration"
                   onChange={(e) => setMovieDuration(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-650 text-sm"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-600 text-sm"
                 />
               </div>
 
               <div className="md:col-span-2">
-                <label className="block text-xs font-mono uppercase text-gray-400 mb-1">Жанры (Через запятую) *</label>
+                <label className="block text-xs font-mono uppercase text-gray-400 mb-1">
+                  Жанры (Через запятую) *
+                </label>
                 <input
                   type="text"
                   placeholder="Экшн, Комедия, Триллер"
                   value={movieTags}
                   id="admin-form-movie-tags"
                   onChange={(e) => setMovieTags(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-650 text-sm"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-600 text-sm"
                 />
               </div>
 
               <div className="md:col-span-2">
-                <label className="block text-xs font-mono uppercase text-gray-400 mb-1">Ссылка на постер (URL) *</label>
+                <label className="block text-xs font-mono uppercase text-gray-400 mb-1">
+                  Ссылка на постер (URL)
+                </label>
                 <input
                   type="url"
                   placeholder="https://images.unsplash.com/photo-..."
                   value={moviePoster}
                   id="admin-form-movie-poster"
                   onChange={(e) => setMoviePoster(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-650 text-sm text-gray-400 font-mono"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-gray-300 focus:outline-none focus:border-red-600 text-sm font-mono"
                 />
                 <p className="text-[10px] text-gray-500 mt-1">
-                  Оставьте пустым для автогенерации красивого премиум-постера.
+                  Оставьте пустым для подстановки постера по умолчанию.
                 </p>
               </div>
 
               <div className="md:col-span-2">
-                <label className="block text-xs font-mono uppercase text-gray-400 mb-1">Ссылка на бэкдроп фоновый арт (URL) *</label>
+                <label className="block text-xs font-mono uppercase text-gray-400 mb-1">
+                  Ссылка на фоновый арт (URL)
+                </label>
                 <input
                   type="url"
                   placeholder="https://images.unsplash.com/photo-..."
                   value={movieBackdrop}
                   id="admin-form-movie-backdrop"
                   onChange={(e) => setMovieBackdrop(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-650 text-sm text-gray-400 font-mono"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-gray-300 focus:outline-none focus:border-red-600 text-sm font-mono"
                 />
               </div>
 
               <div className="md:col-span-2">
-                <label className="block text-xs font-mono uppercase text-gray-400 mb-1">Описание сюжета *</label>
+                <label className="block text-xs font-mono uppercase text-gray-400 mb-1">
+                  Описание сюжета *
+                </label>
                 <textarea
                   required
                   rows={4}
@@ -676,7 +770,7 @@ export default function AdminPanel({
                   value={movieDesc}
                   id="admin-form-movie-desc"
                   onChange={(e) => setMovieDesc(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-650 text-sm leading-relaxed duration-200 resize-none"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-600 text-sm leading-relaxed duration-200 resize-none"
                 />
               </div>
             </div>
@@ -684,13 +778,13 @@ export default function AdminPanel({
             <div className="flex items-center gap-4">
               <button
                 type="submit"
-                id="sumbit-new-movie-btn"
+                id="submit-new-movie-btn"
                 className="px-6 py-2.5 bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-md shadow-red-950/20 flex items-center gap-1.5 cursor-pointer"
               >
                 <PlusCircle className="w-4 h-4" />
                 Создать фильм
               </button>
-              
+
               <AnimatePresence>
                 {movieShowConfirmation && (
                   <motion.span
@@ -722,14 +816,16 @@ export default function AdminPanel({
             ) : (
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-mono uppercase text-gray-400 mb-1">Выберите кинофильм *</label>
+                  <label className="block text-xs font-mono uppercase text-gray-400 mb-1">
+                    Выберите кинофильм *
+                  </label>
                   <select
                     value={selectedMovieId}
                     id="admin-form-sess-movie"
                     onChange={(e) => setSelectedMovieId(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-650 text-sm"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-600 text-sm"
                   >
-                     {movies.map((m) => (
+                    {movies.map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.title} ({m.year})
                       </option>
@@ -738,12 +834,14 @@ export default function AdminPanel({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-mono uppercase text-gray-400 mb-1">Зал кинотеатра *</label>
+                  <label className="block text-xs font-mono uppercase text-gray-400 mb-1">
+                    Зал кинотеатра *
+                  </label>
                   <select
                     value={selectedHallId}
                     id="admin-form-sess-hall"
                     onChange={(e) => setSelectedHallId(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-650 text-sm"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-600 text-sm"
                   >
                     {halls.map((h) => (
                       <option key={h.id} value={h.id}>
@@ -755,26 +853,30 @@ export default function AdminPanel({
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-mono uppercase text-gray-400 mb-1">Дата сеанса *</label>
+                    <label className="block text-xs font-mono uppercase text-gray-400 mb-1">
+                      Дата сеанса *
+                    </label>
                     <input
                       type="date"
                       required
                       value={sessionDate}
                       id="admin-form-sess-date"
                       onChange={(e) => setSessionDate(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-650 text-sm font-mono"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-600 text-sm font-mono"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-mono uppercase text-gray-400 mb-1">Время начала *</label>
+                    <label className="block text-xs font-mono uppercase text-gray-400 mb-1">
+                      Время начала *
+                    </label>
                     <input
                       type="time"
                       required
                       value={sessionTime}
                       id="admin-form-sess-time"
                       onChange={(e) => setSessionTime(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-650 text-sm font-mono"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-red-600 text-sm font-mono"
                     />
                   </div>
                 </div>
@@ -792,12 +894,12 @@ export default function AdminPanel({
                       value={sessionPrice}
                       id="admin-form-sess-price"
                       onChange={(e) => setSessionPrice(Number(e.target.value))}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-4 py-2 text-white focus:outline-none focus:border-red-650 text-sm font-mono"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-4 py-2 text-white focus:outline-none focus:border-red-600 text-sm font-mono"
                     />
                     <Coins className="w-4 h-4 text-gray-500 absolute left-3 top-3" />
                   </div>
                   <p className="text-[10px] text-gray-500 mt-1">
-                    VIP-места в выбранном залом получат наценку 50% автоматически.
+                    VIP-места в выбранном зале получат наценку 50% автоматически.
                   </p>
                 </div>
 

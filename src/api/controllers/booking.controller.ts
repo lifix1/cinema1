@@ -1,16 +1,9 @@
 import type { NextFunction, Response } from 'express';
-import { z } from 'zod';
+import type { CreateBookingDto } from '../dto/booking.dto.ts';
+import type { CodeParamDto, IdParamDto } from '../dto/common.dto.ts';
 import { AppError } from '../errors/app-error.ts';
 import { bookingService } from '../services/booking.service.ts';
 import type { AuthenticatedRequest } from '../types/api.types.ts';
-
-const createBookingSchema = z.object({
-  sessionId: z.string().min(1, 'ID сеанса обязателен'),
-  seatIds: z.array(z.string().min(1)).min(1, 'Необходимо выбрать минимум одно место'),
-  customerName: z.string().min(1, 'Имя клиента обязательно'),
-  customerEmail: z.string().email('Некорректный email клиента'),
-  customerPhone: z.string().min(5, 'Телефон клиента обязателен'),
-});
 
 export class BookingController {
   async create(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -18,7 +11,7 @@ export class BookingController {
       if (!req.user) {
         return next(new AppError(401, 'UNAUTHORIZED', 'Требуется авторизация'));
       }
-      const payload = createBookingSchema.parse(req.body);
+      const payload = req.body as CreateBookingDto;
       const booking = await bookingService.createBooking(req.user.id, payload);
       return res.status(201).json(booking);
     } catch (error) {
@@ -40,8 +33,10 @@ export class BookingController {
 
   async verifyByCode(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      const code = z.string().min(1).parse(req.params.code);
-      const booking = await bookingService.verifyByCode(code);
+      const params = (res.locals.validatedParams as CodeParamDto | undefined) || {
+        code: req.params.code,
+      };
+      const booking = await bookingService.verifyByCode(params.code);
       return res.status(200).json(booking);
     } catch (error) {
       return next(error);
@@ -50,8 +45,10 @@ export class BookingController {
 
   async confirmPayment(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      const id = z.string().min(1).parse(req.params.id);
-      const updated = await bookingService.confirmPayment(id);
+      const params = (res.locals.validatedParams as IdParamDto | undefined) || {
+        id: req.params.id,
+      };
+      const updated = await bookingService.confirmPayment(params.id);
       return res.status(200).json(updated);
     } catch (error) {
       return next(error);
@@ -63,8 +60,10 @@ export class BookingController {
       if (!req.user) {
         return next(new AppError(401, 'UNAUTHORIZED', 'Требуется авторизация'));
       }
-      const id = z.string().min(1).parse(req.params.id);
-      const updated = await bookingService.cancelBooking(id, req.user.id, req.user.role);
+      const params = (res.locals.validatedParams as IdParamDto | undefined) || {
+        id: req.params.id,
+      };
+      const updated = await bookingService.cancelBooking(params.id, req.user.id, req.user.role);
       return res.status(200).json(updated);
     } catch (error) {
       return next(error);

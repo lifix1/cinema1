@@ -11,6 +11,11 @@ import {
   getStoredHalls,
 } from './lib/storage.js';
 import { getTrendingMovies, getMovieDetails } from './lib/tmdb.js';
+import {
+  getNextSevenDays,
+  generateSessionsForMovie,
+  syncSessionsWithDates,
+} from './lib/sessions.js';
 import { generateDefaultSessions } from './initialData.js';
 import UserCabinet from './components/UserCabinet.jsx';
 import BookingModal from './components/BookingModal.jsx';
@@ -19,7 +24,6 @@ import AdminPanel from './components/AdminPanel.jsx';
 import AuthModal from './components/AuthModal.jsx';
 import CustomDropdown from './components/CustomDropdown.jsx';
 import HeroCarousel from './components/HeroCarousel.jsx';
-
 import {
   Film,
   Search,
@@ -28,13 +32,62 @@ import {
   Play,
   Star,
   Sparkles,
-  ChevronRight,
-  ChevronLeft,
-  ChevronDown,
-  ChevronUp,
   Check,
+  LogOut,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+
+const PROMO_CONTEXTS = [
+  {
+    tagline: 'ЛИДЕР ПРОКАТА / СЕНСАЦИЯ СЕЗОНА',
+    badge: 'Топ продаж',
+    badgeColor: 'bg-amber-500/20 text-amber-400 border border-amber-500/30',
+  },
+  {
+    tagline: 'РЕКОМЕНДУЕМ К ПРОСМОТРУ / НОВИНКА ДНЯ',
+    badge: 'Выбор критиков',
+    badgeColor: 'bg-indigo-500/20 text-indigo-400 border border-indigo-500/30',
+  },
+  {
+    tagline: 'ПОТРЯСАЮЩИЕ ВИЗУАЛЬНЫЕ ЭФФЕКТЫ / КИНОТЕАТР',
+    badge: 'IMAX Laser',
+    badgeColor: 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30',
+  },
+  {
+    tagline: 'ВЕЛИКОЛЕПНЫЙ ЗВУК И АТМОСФЕРА',
+    badge: 'Dolby Atmos',
+    badgeColor: 'bg-pink-500/20 text-pink-400 border border-pink-500/30',
+  },
+  {
+    tagline: 'ЭКСКЛЮЗИВНЫЕ СЕАНСЫ В VIP ЛОУНДЖЕ',
+    badge: 'Винтажный VIP-зал',
+    badgeColor: 'bg-red-500/20 text-red-400 border border-red-500/30',
+  },
+];
+
+const SORT_OPTIONS = [
+  { value: 'rating', label: 'По рейтингу' },
+  { value: 'year', label: 'По году' },
+  { value: 'title', label: 'По названию' },
+];
+
+const GENRE_OPTIONS = [
+  { value: 'all', label: 'Все жанры' },
+  { value: 'Экшн', label: 'Экшн / Боевики' },
+  { value: 'Драма', label: 'Драма' },
+  { value: 'Комедия', label: 'Комедия' },
+  { value: 'Фэнтези', label: 'Фэнтези' },
+  { value: 'Приключения', label: 'Приключения' },
+  { value: 'Фантастика', label: 'Фантастика' },
+  { value: 'Семейный', label: 'Семейный' },
+  { value: 'Триллер', label: 'Триллер' },
+  { value: 'Мелодрама', label: 'Мелодрама' },
+  { value: 'Биография', label: 'Биография' },
+  { value: 'Анимация', label: 'Анимация' },
+];
+
+const DEFAULT_AVATAR =
+  'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80';
 
 export default function App() {
   const [movies, setMovies] = useState([]);
@@ -44,81 +97,48 @@ export default function App() {
   const [halls, setHalls] = useState([]);
   const [moviesLoading, setMoviesLoading] = useState(false);
 
-  const [registeredUsers, setRegisteredUsers] = useState(() => {
-    const saved = localStorage.getItem('lumiere_users');
-    if (saved) return JSON.parse(saved);
-    const initial = [
-      {
-        email: 'ssp22112@gmail.com',
-        password: 'password',
-        name: 'Константин',
-        role: 'user',
-        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80'
-      },
-      {
-        email: 'admin@lumiere.ru',
-        password: 'admin',
-        name: 'Александр',
-        role: 'admin',
-        avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&auto=format&fit=crop&q=80'
-      }
-    ];
-    localStorage.setItem('lumiere_users', JSON.stringify(initial));
-    return initial;
-  });
-
-  const [currentUser, setCurrentUser] = useState(() => {
-    const saved = localStorage.getItem('lumiere_current_user');
-    return saved ? JSON.parse(saved) : null;
-  });
-
+  const [currentUser, setCurrentUser] = useState(null);
+  const [accessToken, setAccessToken] = useState(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
-  const [currentRole, setCurrentRole] = useState(() => {
-    const saved = localStorage.getItem('lumiere_current_user');
-    return saved ? JSON.parse(saved).role : 'user';
-  });
   const [activeSection, setActiveSection] = useState('home');
   const [selectedMovie, setSelectedMovie] = useState(null);
   const [bookingSession, setBookingSession] = useState(null);
-  
+
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('all');
   const [sortBy, setSortBy] = useState('rating');
   const [selectedGenre, setSelectedGenre] = useState('all');
   const [minRating, setMinRating] = useState(0);
+  const [selectedDateFilter, setSelectedDateFilter] = useState('all');
   const [currentSlide, setCurrentSlide] = useState(0);
-  const [userName, setUserName] = useState(() => {
-    const saved = localStorage.getItem('lumiere_current_user');
-    return saved ? JSON.parse(saved).name : 'Гость';
-  });
+  const [toastMessage, setToastMessage] = useState(null);
 
-  const getDynamicSlides = () => {
-    if (!movies || movies.length === 0) return [];
-    
-    const promoContexts = [
-      { tagline: 'ЛИДЕР ПРОКАТА / СЕНСАЦИЯ СЕЗОНА', badge: 'Топ продаж', badgeColor: 'bg-amber-500/20 text-amber-400 border border-amber-500/30' },
-      { tagline: 'РЕКОМЕНДУЕМ К ПРОСМОТРУ / НОВИНКА ДНЯ', badge: 'Выбор критиков', badgeColor: 'bg-indigo-500/20 text-indigo-400 border border-indigo-500/30' },
-      { tagline: 'ПОТРЯСАЮЩИЕ ВИЗУАЛЬНЫЕ ЭФФЕКТЫ / КИНОТЕАТР', badge: 'IMAX Laser', badgeColor: 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30' },
-      { tagline: 'ВЕЛИКОЛЕПНЫЙ ЗВУК И АТМОСФЕРА', badge: 'Dolby Atmos', badgeColor: 'bg-pink-500/20 text-pink-400 border border-pink-500/30' },
-      { tagline: 'ЭКСКЛЮЗИВНЫЕ СЕАНСЫ В VIP ЛОУНДЖЕ', badge: 'Винтажный VIP-зал', badgeColor: 'bg-red-500/20 text-red-400 border border-red-500/30' }
-    ];
+  const currentRole = currentUser?.role || 'user';
+  const userName = currentUser?.name || 'Гость';
+  const userEmail = currentUser?.email || '';
 
-    return movies.slice(0, 5).map((movie, idx) => {
-      const promo = promoContexts[idx % promoContexts.length];
-      return {
-        id: movie.id,
-        title: movie.title,
-        tagline: promo.tagline,
-        badge: promo.badge,
-        badgeColor: promo.badgeColor,
-        description: movie.description || 'Спешите забронировать лучшие места на утренние и вечерние сеансы!',
-        backdropUrl: movie.backdropUrl || movie.posterUrl
-      };
-    });
+  const showToast = (message) => {
+    setToastMessage(message);
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 4000);
   };
 
-  const carouselSlides = getDynamicSlides();
+  const carouselSlides = movies.slice(0, 5).map((movie, idx) => {
+    const promo = PROMO_CONTEXTS[idx % PROMO_CONTEXTS.length];
+    return {
+      id: movie.id,
+      title: movie.title,
+      tagline: promo.tagline,
+      badge: promo.badge,
+      badgeColor: promo.badgeColor,
+      description:
+        movie.description || 'Спешите забронировать лучшие места на утренние и вечерние сеансы!',
+      backdropUrl: movie.backdropUrl || movie.posterUrl,
+    };
+  });
+
   const activeSlide = carouselSlides[currentSlide] || carouselSlides[0];
 
   useEffect(() => {
@@ -129,202 +149,76 @@ export default function App() {
     return () => clearInterval(interval);
   }, [activeSection, activeFilter, carouselSlides.length]);
 
-  const [userEmail, setUserEmail] = useState(() => {
-    const saved = localStorage.getItem('lumiere_current_user');
-    return saved ? JSON.parse(saved).email : '';
-  });
-  const [selectedDateFilter, setSelectedDateFilter] = useState('all');
-
-  const getNextSevenDays = () => {
-    const days = [];
-    const weekdays = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
-    const months = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-    for (let i = 0; i < 7; i++) {
-      const d = new Date();
-      d.setDate(d.getDate() + i);
-      const dateStr = d.toISOString().split('T')[0];
-      
-      let label = '';
-      if (i === 0) label = 'Сегодня';
-      else if (i === 1) label = 'Завтра';
-      else {
-        label = `${d.getDate()} ${months[d.getMonth()]}`;
-      }
-      days.push({ dateStr, label, weekday: weekdays[d.getDay()] });
-    }
-    return days;
-  };
-
-  const [toastMessage, setToastMessage] = useState(null);
-
   useEffect(() => {
-    const autoCheckAndFillSessions = (moviesList, sessionsList) => {
-      const today = new Date().toISOString().split('T')[0];
-      const days = getNextSevenDays();
-      const halls = ['hall-imax', 'hall-dolby', 'hall-vip'];
-      const times = ['12:15', '15:30', '19:00', '21:45'];
-
-      const getPrice = (time, hallId) => {
-        const hour = parseInt(time.split(':')[0], 10);
-        let base = hour < 14 ? 300 : hour < 19 ? 420 : 500;
-        if (hallId === 'hall-imax') base += 120;
-        if (hallId === 'hall-vip') base += 350;
-        return base;
-      };
-
-      let updated = [...sessionsList].filter(s => s.date >= today);
-      let hasChanges = false;
-
-      moviesList.forEach((movie) => {
-        days.forEach((day, dayIdx) => {
-          const hasSessionOnDay = updated.some(s => s.movieId === movie.id && s.date === day.dateStr);
-          if (!hasSessionOnDay) {
-            const t1 = times[dayIdx % times.length];
-            const t2 = times[(dayIdx + 2) % times.length];
-            const h1 = halls[dayIdx % halls.length];
-            const h2 = halls[(dayIdx + 1) % halls.length];
-
-            updated.push({
-              id: `sess-auto-${movie.id}-${day.dateStr}-1`,
-              movieId: movie.id,
-              hallId: h1,
-              date: day.dateStr,
-              time: t1,
-              price: getPrice(t1, h1)
-            });
-
-            updated.push({
-              id: `sess-auto-${movie.id}-${day.dateStr}-2`,
-              movieId: movie.id,
-              hallId: h2,
-              date: day.dateStr,
-              time: t2,
-              price: getPrice(t2, h2)
-            });
-            hasChanges = true;
-          }
-        });
-      });
-
-      if (hasChanges) {
-        saveStoredSessions(updated);
-      }
-      return updated;
-    };
+    localStorage.removeItem('lumiere_users');
+    localStorage.removeItem('lumiere_current_user');
 
     const initApp = async () => {
-      let loadedMovies = getStoredMovies();
-      let loadedSessions = getStoredSessions();
+      const loadedMovies = getStoredMovies();
+      const loadedSessions = getStoredSessions();
+      const loadedHalls = getStoredHalls();
+      const hallIds = loadedHalls.map((h) => h.id);
 
       const hasTmdbMovies = localStorage.getItem('lumiere_has_tmdb_movies') === 'true';
-      const isDefaultMock = loadedMovies.some(m => ['raya', 'john-wick', 'baby-driver', 'blade-runner'].includes(m.id));
+      const isDefaultMock = loadedMovies.some((m) =>
+        ['raya', 'john-wick', 'baby-driver', 'blade-runner'].includes(m.id)
+      );
+
+      let activeMovies = loadedMovies;
+      let activeSessions = loadedSessions;
 
       if (!hasTmdbMovies || isDefaultMock) {
         setMoviesLoading(true);
         try {
           const trends = await getTrendingMovies();
-          if (trends && trends.length > 0) {
+          if (trends.length > 0) {
             const topTrends = trends.slice(0, 10);
             const detailedMovies = [];
-            
+
             for (const trend of topTrends) {
-              try {
-                const details = await getMovieDetails(trend.id);
-                if (details) detailedMovies.push(details);
-              } catch (e) {
-                console.error(`Failed to load details for tmdb-${trend.id}`, e);
-              }
+              const details = await getMovieDetails(trend.id);
+              if (details) detailedMovies.push(details);
             }
 
             if (detailedMovies.length > 0) {
-              saveStoredMovies(detailedMovies);
-              setMovies(detailedMovies);
-              
-              const newSessions = generateDefaultSessions(detailedMovies);
-              saveStoredSessions(newSessions);
-              setSessions(newSessions);
-              
+              activeMovies = detailedMovies;
+              activeSessions = generateDefaultSessions(detailedMovies);
+              saveStoredMovies(activeMovies);
+              saveStoredSessions(activeSessions);
               localStorage.setItem('lumiere_has_tmdb_movies', 'true');
-              showToast('Каталог кинотеатра успешно обновлен живыми данными из TMDB API!');
-            } else {
-              setMovies(loadedMovies);
-              setSessions(loadedSessions);
+              showToast('Каталог кинотеатра обновлен данными из TMDB.');
             }
-          } else {
-            setMovies(loadedMovies);
-            setSessions(loadedSessions);
           }
-        } catch (error) {
-          console.error("TMDB Startup import error:", error);
-          setMovies(loadedMovies);
-          setSessions(loadedSessions);
         } finally {
           setMoviesLoading(false);
         }
-      } else {
-        setMovies(loadedMovies);
-        setSessions(loadedSessions);
       }
 
-      const finalMovies = getStoredMovies();
-      const finalSessions = getStoredSessions();
-      const synchronizedSessions = autoCheckAndFillSessions(finalMovies, finalSessions);
-      setSessions(synchronizedSessions);
+      const synced = syncSessionsWithDates(activeMovies, activeSessions, hallIds);
+      if (synced.hasChanges) {
+        saveStoredSessions(synced.sessions);
+      }
 
+      setMovies(activeMovies);
+      setSessions(synced.sessions);
       setBookings(getStoredBookings());
       setReviews(getStoredReviews());
-      setHalls(getStoredHalls());
+      setHalls(loadedHalls);
     };
 
     initApp();
   }, []);
 
   const handleAddMovie = (newMovie) => {
-    const updated = [newMovie, ...movies];
-    setMovies(updated);
-    saveStoredMovies(updated);
+    const updatedMovies = [newMovie, ...movies];
+    setMovies(updatedMovies);
+    saveStoredMovies(updatedMovies);
 
     const today = new Date().toISOString().split('T')[0];
-    const days = getNextSevenDays();
-    const halls = ['hall-imax', 'hall-dolby', 'hall-vip'];
-    const times = ['12:15', '15:30', '19:00', '21:45'];
+    const hallIds = halls.map((h) => h.id);
+    const newMovieSessions = generateSessionsForMovie(newMovie.id, hallIds);
+    const updatedSessions = [...sessions, ...newMovieSessions].filter((s) => s.date >= today);
 
-    const newMovieSessions = [];
-    days.forEach((day, dayIdx) => {
-      const t1 = times[dayIdx % times.length];
-      const t2 = times[(dayIdx + 2) % times.length];
-
-      const h1 = halls[dayIdx % halls.length];
-      const h2 = halls[(dayIdx + 1) % halls.length];
-
-      const getPrice = (time, hallId) => {
-        const hour = parseInt(time.split(':')[0], 10);
-        let base = hour < 14 ? 300 : hour < 19 ? 420 : 500;
-        if (hallId === 'hall-imax') base += 120;
-        if (hallId === 'hall-vip') base += 350;
-        return base;
-      };
-
-      newMovieSessions.push({
-        id: `sess-auto-${newMovie.id}-${dayIdx}-1`,
-        movieId: newMovie.id,
-        hallId: h1,
-        date: day.dateStr,
-        time: t1,
-        price: getPrice(t1, h1)
-      });
-
-      newMovieSessions.push({
-        id: `sess-auto-${newMovie.id}-${dayIdx}-2`,
-        movieId: newMovie.id,
-        hallId: h2,
-        date: day.dateStr,
-        time: t2,
-        price: getPrice(t2, h2)
-      });
-    });
-
-    const updatedSessions = [...sessions, ...newMovieSessions].filter(s => s.date >= today);
     setSessions(updatedSessions);
     saveStoredSessions(updatedSessions);
 
@@ -333,7 +227,7 @@ export default function App() {
 
   const handleAddSession = (newSession) => {
     const today = new Date().toISOString().split('T')[0];
-    const updated = [...sessions, newSession].filter(s => s.date >= today);
+    const updated = [...sessions, newSession].filter((s) => s.date >= today);
     setSessions(updated);
     saveStoredSessions(updated);
     showToast('Новый сеанс успешно запланирован!');
@@ -356,7 +250,7 @@ export default function App() {
     const updatedSessions = sessions.filter((s) => s.movieId !== movieId && s.date >= today);
     setSessions(updatedSessions);
     saveStoredSessions(updatedSessions);
-    showToast('Фильм успешно снят с проката, связанные сеансы аннулированы.');
+    showToast('Фильм снят с проката, связанные сеансы аннулированы.');
   };
 
   const handleCancelBooking = (bookingId) => {
@@ -367,43 +261,29 @@ export default function App() {
   };
 
   const handleUpdateUserData = (name, email) => {
-    setUserName(name);
-    setUserEmail(email);
-    if (currentUser) {
-      const updatedUser = { ...currentUser, name, email };
-      setCurrentUser(updatedUser);
-      localStorage.setItem('lumiere_current_user', JSON.stringify(updatedUser));
-      
-      const updatedList = registeredUsers.map(u => 
-        u.email.toLowerCase() === currentUser.email.toLowerCase() ? updatedUser : u
-      );
-      setRegisteredUsers(updatedList);
-      localStorage.setItem('lumiere_users', JSON.stringify(updatedList));
-    }
+    if (!currentUser) return;
+    setCurrentUser((prev) => (prev ? { ...prev, name, email } : null));
   };
 
-  const handleLogin = (user) => {
-    setCurrentUser(user);
-    setUserName(user.name);
-    setUserEmail(user.email);
-    setCurrentRole(user.role);
-    localStorage.setItem('lumiere_current_user', JSON.stringify(user));
-    showToast(`Вы успешно вошли как ${user.name}`);
-  };
+  const handleAuthSuccess = (apiUser, token) => {
+    const fullName = `${apiUser.firstName || ''} ${apiUser.lastName || ''}`.trim() || apiUser.email;
+    const normalizedRole =
+      apiUser.role === 'ADMIN' || apiUser.role === 'MANAGER' ? 'admin' : 'user';
 
-  const handleRegister = (newUser) => {
-    const updated = [...registeredUsers, newUser];
-    setRegisteredUsers(updated);
-    localStorage.setItem('lumiere_users', JSON.stringify(updated));
-    handleLogin(newUser);
+    setAccessToken(token);
+    setCurrentUser({
+      id: apiUser.id,
+      email: apiUser.email,
+      name: fullName,
+      role: normalizedRole,
+      rawRole: apiUser.role,
+    });
+    showToast(`Вы успешно вошли как ${fullName}`);
   };
 
   const handleLogout = () => {
     setCurrentUser(null);
-    setUserName('Гость');
-    setUserEmail('');
-    setCurrentRole('user');
-    localStorage.removeItem('lumiere_current_user');
+    setAccessToken(null);
     setActiveSection('home');
     showToast('Вы вышли из учетной записи.');
   };
@@ -427,17 +307,17 @@ export default function App() {
   const handleConfirmSeatsBooking = (seats, totalPrice) => {
     if (!bookingSession) return;
 
-    if (!currentUser) {
-      showToast('Пожалуйста, водите в аккаунт или зарегистрируйтесь, чтобы забронировать билеты!');
+    if (!currentUser || !accessToken) {
+      showToast('Пожалуйста, войдите в аккаунт или зарегистрируйтесь, чтобы забронировать билеты!');
       setIsAuthModalOpen(true);
       return;
     }
 
     const newBooking = {
-      id: `b-${Math.random().toString(36).substr(2, 6)}`,
+      id: `b-${Math.random().toString(36).slice(2, 8)}`,
       sessionId: bookingSession.id,
       userId: currentUser.email,
-      userEmail: userEmail,
+      userEmail,
       seats,
       totalPrice,
       bookingTime: new Date().toISOString(),
@@ -446,19 +326,12 @@ export default function App() {
     const updated = [...bookings, newBooking];
     setBookings(updated);
     saveStoredBookings(updated);
-    
+
     setBookingSession(null);
     setSelectedMovie(null);
-    
+
     setActiveSection('cabinet');
     showToast('Места забронированы! Билет добавлен в Ваш Личный Кабинет.');
-  };
-
-  const showToast = (message) => {
-    setToastMessage(message);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 4000);
   };
 
   const getFilteredMovies = () => {
@@ -472,11 +345,6 @@ export default function App() {
           m.originalTitle.toLowerCase().includes(q) ||
           m.tags.some((tag) => tag.toLowerCase().includes(q))
       );
-    }
-
-    if (activeFilter === 'movies') {
-    } else if (activeFilter === 'series') {
-      return [];
     }
 
     if (selectedGenre !== 'all') {
@@ -523,35 +391,13 @@ export default function App() {
 
   const filteredMoviesList = getFilteredMovies();
 
-  const sortOptions = [
-    { value: 'rating', label: 'По рейтингу' },
-    { value: 'year', label: 'По году' },
-    { value: 'title', label: 'По названию' }
-  ];
-
-  const genreOptions = [
-    { value: 'all', label: 'Все жанры' },
-    { value: 'Экшн', label: 'Экшн / Боевики' },
-    { value: 'Драма', label: 'Драма' },
-    { value: 'Комедия', label: 'Комедия' },
-    { value: 'Фэнтези', label: 'Фэнтези' },
-    { value: 'Приключения', label: 'Приключения' },
-    { value: 'Фантастика', label: 'Фантастика' },
-    { value: 'Семейный', label: 'Семейный' },
-    { value: 'Триллер', label: 'Триллер' },
-    { value: 'Мелодрама', label: 'Мелодрама' },
-    { value: 'Биография', label: 'Биография' },
-    { value: 'Анимация', label: 'Анимация' }
-  ];
-
   const dateOptions = [
     { value: 'all', label: 'Все дни' },
-    ...getNextSevenDays().map((d) => ({ value: d.dateStr, label: d.label }))
+    ...getNextSevenDays().map((d) => ({ value: d.dateStr, label: d.label })),
   ];
 
   return (
     <div className="relative min-h-screen pb-16 flex flex-col font-sans select-none overflow-x-hidden">
-      
       <AnimatePresence>
         {toastMessage && (
           <motion.div
@@ -567,12 +413,12 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[80vw] h-[400px] bg-gradient-to-b from-red-650/10 via-red-600/0 to-transparent pointer-events-none rounded-full blur-[80px]" />
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[80vw] h-[400px] bg-gradient-to-b from-red-600/10 via-red-600/0 to-transparent pointer-events-none rounded-full blur-[80px]" />
 
       <header className="sticky top-0 z-30 w-full bg-[#0b0c0f]/85 backdrop-blur-md border-b border-gray-900/40">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 py-3 flex flex-col md:flex-row items-center justify-between gap-3 md:gap-0">
           <div className="flex items-center justify-between w-full md:w-auto gap-4 sm:gap-10">
-            <div 
+            <div
               onClick={() => {
                 setActiveSection('home');
                 setActiveFilter('all');
@@ -590,7 +436,7 @@ export default function App() {
             <nav className="flex items-center gap-2.5 sm:gap-6">
               {[
                 { id: 'all', label: 'ГЛАВНАЯ' },
-                { id: 'movies', label: 'ФИЛЬМЫ' }
+                { id: 'movies', label: 'ФИЛЬМЫ' },
               ].map((item) => (
                 <button
                   key={item.id}
@@ -612,7 +458,6 @@ export default function App() {
           </div>
 
           <div className="flex items-center justify-between md:justify-end w-full md:w-auto gap-3 sm:gap-6">
-            
             {currentUser ? (
               <button
                 onClick={() => setActiveSection('cabinet')}
@@ -631,7 +476,7 @@ export default function App() {
               <button
                 onClick={() => setIsAuthModalOpen(true)}
                 id="auth-nav-btn"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-red-600/30 bg-red-650/10 hover:bg-red-650/20 text-red-400 cursor-pointer text-xs font-bold transition-all shadow-md"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-red-600/30 bg-red-600/10 hover:bg-red-600/20 text-red-400 cursor-pointer text-xs font-bold transition-all shadow-md"
                 title="Войти в аккаунт"
               >
                 <User className="w-3.5 h-3.5" />
@@ -654,13 +499,13 @@ export default function App() {
               </button>
             )}
 
-            <div 
-              onClick={() => currentUser ? setActiveSection('cabinet') : setIsAuthModalOpen(true)}
+            <div
+              onClick={() => (currentUser ? setActiveSection('cabinet') : setIsAuthModalOpen(true))}
               className="w-8 h-8 rounded-full overflow-hidden border border-gray-800 bg-[#3b82f6] flex items-center justify-center cursor-pointer select-none relative group"
-              title={currentUser ? "Личный кабинет" : "Войти"}
+              title={currentUser ? 'Личный кабинет' : 'Войти'}
             >
-              <img 
-                src={currentUser?.avatar || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80"} 
+              <img
+                src={currentUser?.avatar || DEFAULT_AVATAR}
                 alt="Profile Avatar"
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                 referrerPolicy="no-referrer"
@@ -671,12 +516,10 @@ export default function App() {
               <button
                 onClick={handleLogout}
                 id="logout-nav-btn"
-                className="p-2 rounded-xl border border-gray-800 bg-[#15161f] text-gray-400 hover:text-rose-450 hover:bg-rose-950/20 hover:border-rose-550/30 transition-all cursor-pointer"
+                className="p-2 rounded-xl border border-gray-800 bg-[#15161f] text-gray-400 hover:text-rose-400 hover:bg-rose-950/20 hover:border-rose-500/30 transition-all cursor-pointer"
                 title="Выйти из аккаунта"
               >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                </svg>
+                <LogOut className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
@@ -685,7 +528,6 @@ export default function App() {
 
       <main className="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-8 py-6 space-y-12">
         <AnimatePresence mode="wait">
-          
           {activeSection === 'cabinet' && (
             <motion.div
               key="cabinet"
@@ -706,19 +548,24 @@ export default function App() {
                   onUpdateUser={handleUpdateUserData}
                 />
               ) : (
-                <div id="cabinet-guest-prompt" className="bg-[#111114] border border-slate-800 rounded-3xl p-8 sm:p-12 max-w-lg mx-auto text-center space-y-6 shadow-xl">
-                  <div className="w-16 h-16 rounded-2xl bg-red-650/10 border border-red-500/10 flex items-center justify-center mx-auto text-red-500">
+                <div
+                  id="cabinet-guest-prompt"
+                  className="bg-[#111114] border border-slate-800 rounded-3xl p-8 sm:p-12 max-w-lg mx-auto text-center space-y-6 shadow-xl"
+                >
+                  <div className="w-16 h-16 rounded-2xl bg-red-600/10 border border-red-500/10 flex items-center justify-center mx-auto text-red-500">
                     <User className="w-8 h-8" />
                   </div>
                   <div className="space-y-2">
-                    <h3 className="text-2xl font-black font-display text-white tracking-tight">Личный кабинет</h3>
+                    <h3 className="text-2xl font-black font-display text-white tracking-tight">
+                      Личный кабинет
+                    </h3>
                     <p className="text-gray-400 text-xs sm:text-sm max-w-sm mx-auto leading-relaxed">
                       Пожалуйста, авторизуйтесь, чтобы посмотреть Ваши забронированные билеты, историю сеансов и управлять профилем.
                     </p>
                   </div>
                   <button
                     onClick={() => setIsAuthModalOpen(true)}
-                    className="px-6 py-3 rounded-xl bg-gradient-to-r from-red-650 to-red-600 text-white font-extrabold text-xs sm:text-sm tracking-wide shadow-lg shadow-red-950/20 hover:from-red-600 hover:to-red-550 transition-all cursor-pointer inline-flex items-center gap-2"
+                    className="px-6 py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-500 text-white font-extrabold text-xs sm:text-sm tracking-wide shadow-lg shadow-red-950/20 hover:from-red-500 hover:to-red-400 transition-all cursor-pointer inline-flex items-center gap-2"
                   >
                     Войти в личный кабинет
                   </button>
@@ -777,19 +624,19 @@ export default function App() {
                       Нажмите на постер любого фильма, чтобы увидеть доступные сеансы, залы, цену и отзывы.
                     </p>
                   </div>
- 
+
                   <div className="flex flex-wrap items-center gap-3">
                     <CustomDropdown
                       label="Сортировка"
                       value={sortBy}
-                      options={sortOptions}
+                      options={SORT_OPTIONS}
                       onChange={setSortBy}
                     />
 
                     <CustomDropdown
                       label="Жанр"
                       value={selectedGenre}
-                      options={genreOptions}
+                      options={GENRE_OPTIONS}
                       onChange={setSelectedGenre}
                     />
 
@@ -826,15 +673,25 @@ export default function App() {
                         value={searchQuery}
                         id="dashboard-search-query-field"
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="w-full bg-[#111114] border border-slate-800 focus:border-red-650 rounded-full pl-10 pr-4 py-2 text-xs text-white placeholder-gray-500 focus:outline-none transition-colors hover:border-slate-700"
+                        className="w-full bg-[#111114] border border-slate-800 focus:border-red-600 rounded-full pl-10 pr-4 py-2 text-xs text-white placeholder-gray-500 focus:outline-none transition-colors hover:border-slate-700"
                       />
                       <Search className="w-4 h-4 text-gray-500 absolute left-3.5 top-2.5" />
                     </div>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6 pt-2">
-                  {filteredMoviesList.map((movie) => (
+                {moviesLoading ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6 pt-2">
+                    {Array.from({ length: 6 }).map((_, idx) => (
+                      <div
+                        key={idx}
+                        className="aspect-[2/3] rounded-2xl bg-[#111114] border border-slate-800 animate-pulse"
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6 pt-2">
+                    {filteredMoviesList.map((movie) => (
                       <motion.div
                         key={movie.id}
                         id={`movie-poster-card-${movie.id}`}
@@ -852,11 +709,13 @@ export default function App() {
                           />
                           <div className="absolute top-2.5 right-2.5 bg-black/75 backdrop-blur-sm border border-yellow-500/20 px-2 py-0.5 rounded-lg flex items-center gap-1">
                             <Star className="w-3 h-3 text-yellow-500 fill-current" />
-                            <span className="text-white text-[10px] sm:text-xs font-bold font-mono">{movie.rating.toFixed(1)}</span>
+                            <span className="text-white text-[10px] sm:text-xs font-bold font-mono">
+                              {movie.rating.toFixed(1)}
+                            </span>
                           </div>
 
                           <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                            <div className="w-12 h-12 rounded-full bg-red-650 border border-red-500/40 text-white flex items-center justify-center shadow-lg transform scale-75 group-hover:scale-100 transition-transform">
+                            <div className="w-12 h-12 rounded-full bg-red-600 border border-red-500/40 text-white flex items-center justify-center shadow-lg transform scale-75 group-hover:scale-100 transition-transform">
                               <Play className="w-5 h-5 fill-current ml-1 animate-pulse" />
                             </div>
                           </div>
@@ -880,6 +739,7 @@ export default function App() {
                       </div>
                     )}
                   </div>
+                )}
               </div>
 
               <div className="bg-[#111114] border border-slate-800 rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6">
@@ -893,16 +753,16 @@ export default function App() {
                   </p>
                 </div>
                 <div className="flex gap-4">
-                  <button 
+                  <button
                     onClick={() => setActiveSection('cabinet')}
                     id="info-promo-cabinet-btn"
                     className="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white border border-gray-800 rounded-xl text-xs font-bold transition-all cursor-pointer"
                   >
                     Мой кабинет
                   </button>
-                  <button 
+                  <button
                     onClick={() => {
-                      const m = movies.find((_m) => _m.id !== 'raya');
+                      const m = filteredMoviesList[0] || movies[0];
                       if (m) setSelectedMovie(m);
                     }}
                     id="info-promo-discover-btn"
@@ -912,10 +772,8 @@ export default function App() {
                   </button>
                 </div>
               </div>
-
             </motion.div>
           )}
-
         </AnimatePresence>
       </main>
 
@@ -929,7 +787,9 @@ export default function App() {
             initialDate={selectedDateFilter !== 'all' ? selectedDateFilter : ''}
             onClose={() => setSelectedMovie(null)}
             onBookSession={(session) => setBookingSession(session)}
-            onAddReview={(text, rating, name) => handleAddReview(selectedMovie.id, text, rating, name)}
+            onAddReview={(text, rating, name) =>
+              handleAddReview(selectedMovie.id, text, rating, name)
+            }
           />
         )}
       </AnimatePresence>
@@ -941,8 +801,6 @@ export default function App() {
             movie={selectedMovie}
             hall={halls.find((h) => h.id === bookingSession.hallId) || halls[0]}
             existingBookings={bookings}
-            userName={userName}
-            userEmail={userEmail}
             onClose={() => setBookingSession(null)}
             onSubmitBooking={handleConfirmSeatsBooking}
           />
@@ -952,9 +810,7 @@ export default function App() {
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
-        onLogin={handleLogin}
-        onRegister={handleRegister}
-        registeredUsers={registeredUsers}
+        onAuthSuccess={handleAuthSuccess}
       />
 
       <footer className="w-full bg-[#07070a] border-t border-gray-900 py-8 text-center text-xs text-gray-500 mt-20">
@@ -963,11 +819,10 @@ export default function App() {
             © 2026 Кинотеатр Lumière Cinema. Все права защищены.
           </p>
           <p className="max-w-md mx-auto leading-relaxed">
-            Шикарный дизайн, смоделированный по современным платформам вещания. Тестируйте возможности бронирования билетов, добавления отзывов и администрирования сеансов.
+            Онлайн-афиша, выбор мест на интерактивной схеме залов, управление бронированиями и отзывами зрителей.
           </p>
         </div>
       </footer>
-
     </div>
   );
 }

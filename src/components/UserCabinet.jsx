@@ -44,7 +44,7 @@ export default function UserCabinet({
               value={userName}
               id="user-name-input"
               onChange={(e) => onUpdateUser(e.target.value, userEmail)}
-              className="w-full bg-slate-950/80 border border-slate-850 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-red-600 transition-colors text-sm"
+              className="w-full bg-slate-950/80 border border-slate-800 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-red-600 transition-colors text-sm"
               placeholder="Ваше имя"
             />
           </div>
@@ -57,7 +57,7 @@ export default function UserCabinet({
               value={userEmail}
               id="user-email-input"
               onChange={(e) => onUpdateUser(userName, e.target.value)}
-              className="w-full bg-slate-950/80 border border-slate-850 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-red-600 transition-colors text-sm"
+              className="w-full bg-slate-950/80 border border-slate-800 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-red-600 transition-colors text-sm"
               placeholder="email@example.com"
             />
           </div>
@@ -184,7 +184,7 @@ export default function UserCabinet({
         )}
       </div>
 
-      <div className="bg-red-650/5 border border-red-500/20 rounded-xl p-4 flex gap-3">
+      <div className="bg-red-600/5 border border-red-500/20 rounded-xl p-4 flex gap-3">
         <ShieldAlert className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
         <div className="text-xs text-slate-300 space-y-1">
           <p className="font-semibold text-slate-200">Информация о выкупе брони:</p>

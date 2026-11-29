@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ShoppingBag, X, Users, Compass, CheckCircle2 } from 'lucide-react';
+import { ShoppingBag, X } from 'lucide-react';
 import { motion } from 'motion/react';
 
 export default function BookingModal({
@@ -7,8 +7,6 @@ export default function BookingModal({
   movie,
   hall,
   existingBookings,
-  userName,
-  userEmail,
   onClose,
   onSubmitBooking,
 }) {
@@ -23,39 +21,41 @@ export default function BookingModal({
       });
     });
 
-  const isVipSeat = (rowIndex) => {
-    return hall.vipRows?.includes(rowIndex) || false;
-  };
+  const isVipSeat = (rowIndex) => hall.vipRows?.includes(rowIndex) || false;
 
-  const getSeatPrice = (rowIndex) => {
-    return isVipSeat(rowIndex) ? Math.round(session.price * 1.5) : session.price;
-  };
+  const getSeatPrice = (rowIndex) =>
+    isVipSeat(rowIndex) ? Math.round(session.price * 1.5) : session.price;
 
   const handleSeatClick = (rowIndex, colIndex) => {
     const seatId = `${rowIndex}-${colIndex}`;
     if (occupiedSeatsSet.has(seatId)) return;
 
-    const isSelected = selectedSeats.some((s) => s.row === rowIndex && s.col === colIndex);
+    const isSelected = selectedSeats.some(
+      (s) => s.row === rowIndex && s.col === colIndex
+    );
     if (isSelected) {
-      setSelectedSeats(selectedSeats.filter((s) => !(s.row === rowIndex && s.col === colIndex)));
+      setSelectedSeats(
+        selectedSeats.filter((s) => !(s.row === rowIndex && s.col === colIndex))
+      );
     } else {
       setSelectedSeats([...selectedSeats, { row: rowIndex, col: colIndex }]);
     }
   };
 
-  const totalCost = selectedSeats.reduce((sum, seat) => sum + getSeatPrice(seat.row), 0);
+  const totalCost = selectedSeats.reduce(
+    (sum, seat) => sum + getSeatPrice(seat.row),
+    0
+  );
 
   const handleBook = () => {
     if (selectedSeats.length === 0) return;
     onSubmitBooking(selectedSeats, totalCost);
   };
 
-  const rowLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div 
-        className="absolute inset-0 bg-[#050508]/85 backdrop-blur-md" 
+      <div
+        className="absolute inset-0 bg-[#050508]/85 backdrop-blur-md"
         onClick={onClose}
       />
 
@@ -66,7 +66,7 @@ export default function BookingModal({
         id="booking-modal-container"
         className="relative bg-[#111114] border border-slate-800 rounded-3xl w-full max-w-4xl overflow-hidden shadow-2xl z-10 flex flex-col max-h-[90vh]"
       >
-        <div className="p-6 pb-4 border-b border-slate-850 flex items-start justify-between">
+        <div className="p-6 pb-4 border-b border-slate-800 flex items-start justify-between">
           <div>
             <span className="text-red-500 text-xs font-mono font-semibold uppercase tracking-wider block mb-1">
               Бронирование мест
@@ -77,7 +77,12 @@ export default function BookingModal({
             <p className="text-slate-400 text-xs mt-1 flex flex-wrap gap-x-4 items-center">
               <span>{hall.name}</span>
               <span className="w-1 h-1 rounded-full bg-slate-600 block" />
-              <span>{new Date(session.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</span>
+              <span>
+                {new Date(session.date).toLocaleDateString('ru-RU', {
+                  day: 'numeric',
+                  month: 'long',
+                })}
+              </span>
               <span className="w-1 h-1 rounded-full bg-slate-600 block" />
               <span className="text-red-400 font-semibold">{session.time}</span>
             </p>
@@ -94,37 +99,45 @@ export default function BookingModal({
         <div className="flex-grow overflow-y-auto p-6 flex flex-col items-center">
           <div className="w-full max-w-xl mb-16 mt-4 relative text-center">
             <div className="h-4 w-full border-t-2 border-red-500/80 rounded-[50%/20px] bg-gradient-to-b from-red-600/10 to-transparent block shadow-[0_10px_20px_-10px_rgba(220,38,38,0.3)]" />
-            <span className="text-[10px] font-mono font-bold tracking-[0.5em] text-red-500/80 uppercase block mt-3">ЭКРАН</span>
+            <span className="text-[10px] font-mono font-bold tracking-[0.5em] text-red-500/80 uppercase block mt-3">
+              ЭКРАН
+            </span>
           </div>
 
           <div className="space-y-3 w-full max-w-2xl px-4 overflow-x-auto pb-6">
             {Array.from({ length: hall.rows }).map((_, rowIndex) => {
-              const rowLabel = rowLetters[rowIndex] || `${rowIndex + 1}`;
               const isVipRow = isVipSeat(rowIndex);
 
               return (
-                <div key={rowIndex} className="flex items-center justify-center gap-3 min-w-max">
+                <div
+                  key={rowIndex}
+                  className="flex items-center justify-center gap-3 min-w-max"
+                >
                   <span className="w-6 font-mono text-xs text-slate-500 text-center select-none font-bold">
                     {rowIndex + 1}
                   </span>
 
                   <div className="flex items-center gap-2">
-                    {Array.from({ length: hall.cols }).map((_, colIndex) => {
+                    {Array.from({ length: hall.cols }).map((__, colIndex) => {
                       const seatId = `${rowIndex}-${colIndex}`;
                       const isOccupied = occupiedSeatsSet.has(seatId);
                       const isSelected = selectedSeats.some(
                         (s) => s.row === rowIndex && s.col === colIndex
                       );
 
-                      let btnClass = "";
+                      let btnClass = '';
                       if (isOccupied) {
-                        btnClass = "bg-slate-800 text-slate-900 border border-slate-700/50 cursor-not-allowed";
+                        btnClass =
+                          'bg-slate-800 text-slate-900 border border-slate-700/50 cursor-not-allowed';
                       } else if (isSelected) {
-                        btnClass = "bg-gradient-to-br from-red-600 to-red-800 text-white border-red-500 font-bold shadow-[0_0_12px_rgba(220,38,38,0.5)]";
+                        btnClass =
+                          'bg-gradient-to-br from-red-600 to-red-800 text-white border-red-500 font-bold shadow-[0_0_12px_rgba(220,38,38,0.5)]';
                       } else if (isVipRow) {
-                        btnClass = "bg-amber-950/20 text-yellow-300 border-yellow-500/40 hover:bg-yellow-500/20 hover:border-yellow-400";
+                        btnClass =
+                          'bg-amber-950/20 text-yellow-300 border-yellow-500/40 hover:bg-yellow-500/20 hover:border-yellow-400';
                       } else {
-                        btnClass = "bg-slate-900/40 text-gray-400 border-slate-700/60 hover:bg-red-950/25 hover:border-red-650/40";
+                        btnClass =
+                          'bg-slate-900/40 text-gray-400 border-slate-700/60 hover:bg-red-950/25 hover:border-red-600/40';
                       }
 
                       return (
@@ -137,7 +150,9 @@ export default function BookingModal({
                           title={
                             isOccupied
                               ? `Ряд ${rowIndex + 1}, Место ${colIndex + 1} (Занято)`
-                              : `Ряд ${rowIndex + 1}, Место ${colIndex + 1} (${isVipRow ? 'VIP' : 'Стандарт'}: ${getSeatPrice(rowIndex)}₽)`
+                              : `Ряд ${rowIndex + 1}, Место ${colIndex + 1} (${
+                                  isVipRow ? 'VIP' : 'Стандарт'
+                                }: ${getSeatPrice(rowIndex)}₽)`
                           }
                         >
                           {colIndex + 1}
@@ -154,7 +169,7 @@ export default function BookingModal({
             })}
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-6 mt-8 p-4 bg-slate-950/40 border border-slate-850 rounded-2xl w-full max-w-2xl text-xs text-slate-300">
+          <div className="flex flex-wrap items-center justify-center gap-6 mt-8 p-4 bg-slate-950/40 border border-slate-800 rounded-2xl w-full max-w-2xl text-xs text-slate-300">
             <div className="flex items-center gap-2">
               <div className="w-5 h-5 rounded-md bg-slate-900/40 border border-slate-700/60" />
               <span>Стандарт ({session.price} ₽)</span>
@@ -174,16 +189,25 @@ export default function BookingModal({
           </div>
         </div>
 
-        <div className="p-6 bg-[#0A0A0B] border-t border-slate-850 flex flex-col md:flex-row gap-5 items-center justify-between">
+        <div className="p-6 bg-[#0A0A0B] border-t border-slate-800 flex flex-col md:flex-row gap-5 items-center justify-between">
           <div className="w-full md:w-auto text-center md:text-left">
             {selectedSeats.length === 0 ? (
-              <p className="text-gray-500 text-sm">Выберите хотя бы одно свободное место для бронирования</p>
+              <p className="text-gray-500 text-sm">
+                Выберите хотя бы одно свободное место для бронирования
+              </p>
             ) : (
               <div className="space-y-1">
-                <p className="text-xs text-gray-500 font-mono">ВЫБРАННЫЕ МЕСТА ({selectedSeats.length}):</p>
+                <p className="text-xs text-gray-500 font-mono">
+                  ВЫБРАННЫЕ МЕСТА ({selectedSeats.length}):
+                </p>
                 <p className="text-red-400 text-sm font-semibold">
                   {selectedSeats
-                    .map((s) => `Ряд ${s.row + 1}, Место ${s.col + 1}${isVipSeat(s.row) ? ' (VIP)' : ''}`)
+                    .map(
+                      (s) =>
+                        `Ряд ${s.row + 1}, Место ${s.col + 1}${
+                          isVipSeat(s.row) ? ' (VIP)' : ''
+                        }`
+                    )
                     .join('; ')}
                 </p>
                 <div className="text-lg text-white font-semibold">
