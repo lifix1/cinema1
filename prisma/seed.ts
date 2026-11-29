@@ -1,11 +1,38 @@
 import { PrismaClient, Role, SeatType, SessionType, SessionStatus, BookingStatus, PaymentStatus } from '@prisma/client';
+import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
 
 dotenv.config();
 
 const prisma = new PrismaClient();
 
+function resolveSeedPasswords() {
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD?.trim();
+  if (!adminPassword || adminPassword.length < 6) {
+    throw new Error(
+      'Укажите SEED_ADMIN_PASSWORD (минимум 6 символов) в файле .env перед запуском seed'
+    );
+  }
+
+  const rawUserPassword = process.env.SEED_USER_PASSWORD?.trim();
+  if (rawUserPassword && rawUserPassword.length < 6) {
+    throw new Error(
+      'SEED_USER_PASSWORD должен содержать минимум 6 символов'
+    );
+  }
+
+  return {
+    adminPassword,
+    userPassword: rawUserPassword || adminPassword,
+  };
+}
+
 async function main() {
+  const { adminPassword, userPassword } = resolveSeedPasswords();
+  const adminPasswordHash = await bcrypt.hash(adminPassword, 10);
+  const userPasswordHash =
+    userPassword === adminPassword ? adminPasswordHash : await bcrypt.hash(userPassword, 10);
+
   console.log('================================================================');
   console.log('  Наполнение базы данных (Prisma Seed)');
   console.log('================================================================\n');
@@ -27,7 +54,7 @@ async function main() {
   const userAdmin = await prisma.user.create({
     data: {
       email: 'admin@lumiere.ru',
-      passwordHash: '$2b$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQmG6W6DF2m1eN/3Bq36q',
+      passwordHash: adminPasswordHash,
       firstName: 'Александр',
       lastName: 'Смирнов',
       phone: '+7 (999) 111-22-33',
@@ -38,7 +65,7 @@ async function main() {
   const userManager = await prisma.user.create({
     data: {
       email: 'manager@lumiere.ru',
-      passwordHash: '$2b$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQmG6W6DF2m1eN/3Bq36q',
+      passwordHash: userPasswordHash,
       firstName: 'Елена',
       lastName: 'Васильева',
       phone: '+7 (999) 444-55-66',
@@ -49,7 +76,7 @@ async function main() {
   const userCustomer = await prisma.user.create({
     data: {
       email: 'customer@lumiere.ru',
-      passwordHash: '$2b$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQmG6W6DF2m1eN/3Bq36q',
+      passwordHash: userPasswordHash,
       firstName: 'Дмитрий',
       lastName: 'Соколов',
       phone: '+7 (999) 777-88-99',
