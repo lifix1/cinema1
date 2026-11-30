@@ -1,9 +1,11 @@
 import { AppError } from '../errors/app-error.js';
 
-const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
+const TMDB_BASE_URL = (process.env.TMDB_BASE_URL || 'https://api.themoviedb.org/3')
+  .trim()
+  .replace(/\/+$/, '');
 
 function getTmdbToken() {
-  return (process.env.TMDB_READ_TOKEN || '').trim();
+  return (process.env.TMDB_READ_TOKEN || '').trim().replace(/^Bearer\s+/i, '');
 }
 
 async function fetchTmdb(endpoint, params = {}) {
@@ -17,15 +19,34 @@ async function fetchTmdb(endpoint, params = {}) {
     ...params,
   });
 
-  const response = await fetch(`${TMDB_BASE_URL}${endpoint}?${query.toString()}`, {
-    headers: {
-      accept: 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-  });
+  let response;
+  try {
+    response = await fetch(`${TMDB_BASE_URL}${endpoint}?${query.toString()}`, {
+      headers: {
+        accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : 'Network error';
+    console.error('TMDB network failure:', reason);
+    throw new AppError(
+      502,
+      'TMDB_UPSTREAM_ERROR',
+      'Не удалось подключиться к TMDB API. Если домен api.themoviedb.org недоступен в вашей сети, включите VPN или укажите прокси/зеркало в TMDB_BASE_URL.'
+    );
+  }
 
   if (!response.ok) {
-    throw new AppError(502, 'TMDB_UPSTREAM_ERROR', 'Ошибка при обращении к TMDB API');
+    if (response.status === 401) {
+      throw new AppError(
+        502,
+        'TMDB_INVALID_TOKEN',
+        'TMDB API отклонил токен (401). Проверьте TMDB_READ_TOKEN в файле .env.'
+      );
+    }
+    throw new AppError(502, 'TMDB_UPSTREAM_ERROR', `Ошибка TMDB API (HTTP ${response.status})`);
   }
 
   return response.json();

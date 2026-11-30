@@ -42,14 +42,25 @@ export default function AdminPanel({
   const [tmdbImportingId, setTmdbImportingId] = useState(null);
   const [tmdbImportedIds, setTmdbImportedIds] = useState(() => movies.map((m) => m.id));
   const [trendingMovies, setTrendingMovies] = useState([]);
+  const [tmdbTrendsError, setTmdbTrendsError] = useState(null);
   const [activeTrendingPage, setActiveTrendingPage] = useState(true);
 
   useEffect(() => {
     let active = true;
     const fetchTrends = async () => {
-      const trends = await getTrendingMovies();
-      if (active && Array.isArray(trends)) {
-        setTrendingMovies(trends);
+      try {
+        const trends = await getTrendingMovies({ throwOnError: true });
+        if (active && Array.isArray(trends)) {
+          setTrendingMovies(trends);
+          setTmdbTrendsError(null);
+        }
+      } catch (err) {
+        if (active) {
+          setTmdbTrendsError(
+            err?.message ||
+              'Укажите TMDB_READ_TOKEN в переменных окружения сервера, чтобы загружать фильмы напрямую из базы TMDB.'
+          );
+        }
       }
     };
     fetchTrends();
@@ -630,13 +641,14 @@ export default function AdminPanel({
                   )}
 
                   {activeTrendingPage && trendingMovies.length === 0 && (
-                    <div className="col-span-full py-16 text-center border border-dashed border-slate-800 rounded-3xl space-y-2">
+                    <div className="col-span-full py-16 text-center border border-dashed border-slate-800 rounded-3xl space-y-2 px-4">
                       <Film className="w-8 h-8 text-gray-500 mx-auto" />
                       <p className="text-gray-400 text-xs sm:text-sm font-semibold">
                         Тренды TMDB недоступны
                       </p>
-                      <p className="text-gray-500 text-[11px] max-w-sm mx-auto leading-relaxed">
-                        Укажите TMDB_READ_TOKEN в переменных окружения сервера, чтобы загружать фильмы напрямую из базы TMDB.
+                      <p className="text-gray-500 text-[11px] max-w-md mx-auto leading-relaxed">
+                        {tmdbTrendsError ||
+                          'Укажите TMDB_READ_TOKEN в переменных окружения сервера, чтобы загружать фильмы напрямую из базы TMDB.'}
                       </p>
                     </div>
                   )}

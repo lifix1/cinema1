@@ -13,13 +13,21 @@ const formatRuntime = (minutes) => {
   return `${mins} мин`;
 };
 
-export async function getTrendingMovies() {
+export async function getTrendingMovies({ throwOnError = false } = {}) {
   try {
     const response = await fetch('/api/v1/tmdb/trending');
-    if (!response.ok) return [];
-    const data = await response.json();
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      if (throwOnError) {
+        throw new Error(data?.message || 'Не удалось загрузить тренды TMDB');
+      }
+      return [];
+    }
     return Array.isArray(data) ? data : [];
-  } catch {
+  } catch (err) {
+    if (throwOnError) {
+      throw err instanceof Error ? err : new Error('Не удалось загрузить тренды TMDB');
+    }
     return [];
   }
 }
