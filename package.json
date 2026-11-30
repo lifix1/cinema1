@@ -4,14 +4,14 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
-    "start": "node server.ts",
+    "dev": "node server.js",
+    "start": "node server.js",
     "build": "vite build",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
+    "clean": "rm -rf dist server.js.bak",
     "lint": "tsc --noEmit",
-    "db:test": "tsx src/db/test-connection.ts",
-    "db:seed": "tsx prisma/seed.ts",
+    "db:test": "node src/db/test-connection.js",
+    "db:seed": "node prisma/seed.js",
     "prisma:generate": "prisma generate"
   },
   "dependencies": {
@@ -50,6 +50,6 @@
     "vite": "^6.2.3"
   },
   "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "seed": "node prisma/seed.js"
   }
 }

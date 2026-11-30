@@ -5,7 +5,7 @@
 ## Стек
 
 - Frontend: React 19, Vite, Tailwind CSS v4, Motion, Lucide React
-- Backend: Node.js, Express, TypeScript, class-validator, class-transformer, JWT, Swagger UI
+- Backend: Node.js, Express, JavaScript (ESM), class-validator, class-transformer, JWT, Swagger UI
 - Databases: PostgreSQL (Prisma ORM) и MongoDB (Mongoose для логирования ошибок)
 
 ## Локальный запуск
