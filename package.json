@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js.bak",
     "lint": "tsc --noEmit",
+    "test": "node --test tests/*.test.js",
     "db:test": "node src/db/test-connection.js",
     "db:seed": "node prisma/seed.js",
     "prisma:generate": "prisma generate"
